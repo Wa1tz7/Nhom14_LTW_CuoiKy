@@ -1,6 +1,10 @@
-
 const isNonNegativeInteger = (value) =>
     Number.isSafeInteger(value) && value >= 0;
+
+const isNonNegativeNumber = (value) =>
+    typeof value === 'number' && Number.isFinite(value) && value >= 0;
+
+const toVnd = (value) => Math.round(value);
 
 function calculateBill({
     monthlyRent,
@@ -12,20 +16,18 @@ function calculateBill({
     waterRate,
     serviceFee
 }) {
-    const values = {
-        monthlyRent,
-        electricityOld,
-        electricityNew,
-        electricityRate,
-        waterOld,
-        waterNew,
-        waterRate,
-        serviceFee
-    };
+    const readings = { electricityOld, electricityNew, waterOld, waterNew };
+    const money = { monthlyRent, electricityRate, waterRate, serviceFee };
 
-    for (const [field, value] of Object.entries(values)) {
+    for (const [field, value] of Object.entries(readings)) {
         if (!isNonNegativeInteger(value)) {
             throw new Error(`${field} phải là số nguyên không âm`);
+        }
+    }
+
+    for (const [field, value] of Object.entries(money)) {
+        if (!isNonNegativeNumber(value)) {
+            throw new Error(`${field} phải là số không âm`);
         }
     }
 
@@ -40,22 +42,24 @@ function calculateBill({
     const electricityUsage = electricityNew - electricityOld;
     const waterUsage = waterNew - waterOld;
 
-    const electricityAmount = electricityUsage * electricityRate;
-    const waterAmount = waterUsage * waterRate;
+    const rentAmount = toVnd(monthlyRent);
+    const electricityAmount = toVnd(electricityUsage * electricityRate);
+    const waterAmount = toVnd(waterUsage * waterRate);
+    const serviceAmount = toVnd(serviceFee);
 
     const totalAmount =
-        monthlyRent +
+        rentAmount +
         electricityAmount +
         waterAmount +
-        serviceFee;
+        serviceAmount;
 
-    if (![electricityAmount, waterAmount, totalAmount]
+    if (![rentAmount, electricityAmount, waterAmount, serviceAmount, totalAmount]
         .every(Number.isSafeInteger)) {
         throw new Error('Số tiền vượt quá giới hạn tính toán an toàn');
     }
 
     return {
-        rentAmount: monthlyRent,
+        rentAmount,
 
         electricity: {
             old: electricityOld,
@@ -73,7 +77,7 @@ function calculateBill({
             amount: waterAmount
         },
 
-        serviceAmount: serviceFee,
+        serviceAmount,
         totalAmount
     };
 }
