@@ -1,10 +1,4 @@
-// Middleware xử lý lỗi tập trung theo đúng chuẩn quy ước dự án:
-// - Bắt buộc nhận 4 tham số (err, req, res, next) để Express nhận diện là error handler
-// - CastError (ObjectId sai định dạng) -> HTTP 400
-// - E11000 (Trùng index MongoDB / unique conflict) -> HTTP 409
-// - ValidationError (Sai validate schema) -> HTTP 400
-// - Lỗi khác -> HTTP statusCode hoặc mặc định 500
-// - Định dạng response lỗi luôn là: { error: "nội dung" }
+
 
 const errorHandler = (err, req, res, next) => {
     // 1. Mongoose bad ObjectId / CastError
