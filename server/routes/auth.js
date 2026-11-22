@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
-const bcrypt = require('bcryptjs');
-const jwt = require('jsonwebtoken');
+const bcrypt = require('bcryptjs'); // băm & so sánh mk 
+const jwt = require('jsonwebtoken'); // xác thực token 
 const User = require('../models/User');
 const { requireAuth } = require('../middleware/auth');
 
@@ -32,8 +32,8 @@ router.post('/register', async (req, res, next) => {
         }
 
         // Hash mật khẩu bằng bcrypt
-        const salt = await bcrypt.genSalt(10);
-        const passwordHash = await bcrypt.hash(password, salt);
+        const salt = await bcrypt.genSalt(10); // tạo chuôix ngẫu nhiên  độ phức tạp 10 
+        const passwordHash = await bcrypt.hash(password, salt); // trộn salt với pass băm 
 
         // Quy ước: Đăng ký công khai chỉ tạo tenant
         const user = await User.create({
@@ -43,7 +43,7 @@ router.post('/register', async (req, res, next) => {
             role: 'tenant'
         });
 
-        const token = generateToken(user._id, user.role);
+        const token = generateToken(user._id, user.role); // tả về client data && token truy cập 
 
         res.status(201).json({
             data: {
