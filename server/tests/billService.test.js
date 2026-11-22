@@ -1,4 +1,3 @@
-
 const { calculateBill } = require('../services/billService');
 
 const sample = {
@@ -78,5 +77,40 @@ describe('Bill Service - Tính hóa đơn', () => {
             ...sample,
             monthlyRent: Number.MAX_SAFE_INTEGER
         })).toThrow('Số tiền vượt quá giới hạn tính toán an toàn');
+    });
+
+    test('Cho phép đơn giá điện lẻ (3.5) và làm tròn đến đồng', () => {
+        const bill = calculateBill({
+            ...sample,
+            electricityNew: 161,
+            electricityRate: 3.5
+        });
+
+        expect(bill.electricity.rate).toBe(3.5);
+        expect(bill.electricity.amount).toBe(144);
+        expect(bill.totalAmount).toBe(2500000 + 144 + 100000 + 100000);
+    });
+
+    test('Tổng luôn bằng tổng các dòng đã làm tròn', () => {
+        const bill = calculateBill({
+            ...sample,
+            electricityRate: 3.3,
+            waterRate: 19999.5,
+            serviceFee: 100000.4
+        });
+
+        expect(bill.totalAmount).toBe(
+            bill.rentAmount +
+            bill.electricity.amount +
+            bill.water.amount +
+            bill.serviceAmount
+        );
+        expect(Number.isInteger(bill.totalAmount)).toBe(true);
+    });
+
+    test('Chặn đơn giá âm hoặc không hữu hạn', () => {
+        expect(() => calculateBill({ ...sample, waterRate: -1 })).toThrow();
+        expect(() => calculateBill({ ...sample, waterRate: NaN })).toThrow();
+        expect(() => calculateBill({ ...sample, waterRate: Infinity })).toThrow();
     });
 });
