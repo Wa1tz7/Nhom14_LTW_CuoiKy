@@ -9,6 +9,9 @@ const Room = require('../models/Room');
 const { requireAuth, requireRole } = require('../middleware/auth');
 const { uploadMaintenanceImages } = require('../middleware/upload');
 
+const getUserId = (req) => req.user?._id || req.user?.id;
+const VALID_STATUSES = ['new', 'in_progress', 'completed'];
+
 // POST /api/maintenance - Tenant gửi yêu cầu bảo trì (dùng uploadMaintenanceImages của B)
 router.post(
   '/',
@@ -17,14 +20,16 @@ router.post(
   uploadMaintenanceImages,
   async (req, res, next) => {
     try {
+      const userId = getUserId(req);
       const { description } = req.body;
+
       if (!description || !description.trim()) {
         return res.status(400).json({ error: 'Vui lòng nhập mô tả sự cố' });
       }
 
       // Server tự lấy room từ hợp đồng active của tenant, không tin roomId từ client
       const activeAgreement = await Agreement.findOne({
-        tenant: req.user._id,
+        tenant: userId,
         status: 'active'
       });
 
@@ -36,7 +41,7 @@ router.post(
 
       const request = await MaintenanceRequest.create({
         room: activeAgreement.room,
-        tenant: req.user._id,
+        tenant: userId,
         description: description.trim(),
         imagePaths,
         status: 'new'
@@ -52,16 +57,17 @@ router.post(
 // GET /api/maintenance - Tenant xem của mình; Landlord xem của nhà mình
 router.get('/', requireAuth, async (req, res, next) => {
   try {
+    const userId = getUserId(req);
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
-    const limit = Math.max(1, parseInt(req.query.limit, 10) || 10);
+    const limit = Math.max(1, Math.min(100, parseInt(req.query.limit, 10) || 10));
     const skip = (page - 1) * limit;
 
-    let filter = {};
+    const filter = {};
 
     if (req.user.role === 'tenant') {
-      filter.tenant = req.user._id;
+      filter.tenant = userId;
     } else if (req.user.role === 'landlord') {
-      const ownedProperties = await Property.find({ owner: req.user._id }).select('_id');
+      const ownedProperties = await Property.find({ owner: userId }).select('_id');
       const propertyIds = ownedProperties.map((p) => p._id);
 
       const ownedRooms = await Room.find({ property: { $in: propertyIds } }).select('_id');
@@ -70,6 +76,13 @@ router.get('/', requireAuth, async (req, res, next) => {
       filter.room = { $in: roomIds };
     } else {
       return res.status(403).json({ error: 'Không có quyền truy cập' });
+    }
+
+    if (req.query.status !== undefined && req.query.status !== '') {
+      if (!VALID_STATUSES.includes(req.query.status)) {
+        return res.status(400).json({ error: 'Trạng thái lọc không hợp lệ' });
+      }
+      filter.status = req.query.status;
     }
 
     const [items, total] = await Promise.all([
@@ -95,6 +108,7 @@ router.patch(
   requireRole('landlord'),
   async (req, res, next) => {
     try {
+      const userId = getUserId(req);
       const { id } = req.params;
       const { status: nextStatus } = req.body;
 
@@ -102,8 +116,7 @@ router.patch(
         return res.status(400).json({ error: 'ID yêu cầu bảo trì không hợp lệ' });
       }
 
-      const validStatuses = ['new', 'in_progress', 'completed'];
-      if (!validStatuses.includes(nextStatus)) {
+      if (!VALID_STATUSES.includes(nextStatus)) {
         return res.status(400).json({ error: 'Trạng thái cập nhật không hợp lệ' });
       }
 
@@ -117,7 +130,7 @@ router.patch(
       }
 
       const ownerId = maintenance.room?.property?.owner?.toString();
-      if (ownerId !== req.user._id.toString()) {
+      if (!ownerId || ownerId !== String(userId)) {
         return res.status(403).json({ error: 'Bạn không có quyền xử lý yêu cầu của nhà trọ khác' });
       }
 

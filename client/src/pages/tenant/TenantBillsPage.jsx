@@ -14,12 +14,13 @@ const TenantBillsPage = () => {
   const [detailError, setDetailError] = useState('');
 
   const fetchBills = useCallback(async () => {
-    const params = {};
-    if (statusFilter) params.status = statusFilter;
-    if (monthFilter) params.month = monthFilter;
+    const params = new URLSearchParams();
+    if (statusFilter) params.set('status', statusFilter);
+    if (monthFilter) params.set('month', monthFilter);
 
-    const res = await apiClient.get('/tenant/bills', { params });
-    return res.data?.data || [];
+    const query = params.toString();
+    const res = await apiClient(`/tenant/bills${query ? `?${query}` : ''}`);
+    return Array.isArray(res?.data) ? res.data : [];
   }, [statusFilter, monthFilter]);
 
   const { data: bills, loading, error, refetch } = useFetch(fetchBills, {
@@ -31,10 +32,10 @@ const TenantBillsPage = () => {
     setDetailLoading(true);
     setDetailError('');
     try {
-      const res = await apiClient.get(`/tenant/bills/${billId}`);
-      setBillDetail(res.data?.data || null);
+      const res = await apiClient(`/tenant/bills/${billId}`);
+      setBillDetail(res?.data || null);
     } catch (err) {
-      setDetailError(err?.response?.data?.error || 'Không tải được chi tiết hóa đơn');
+      setDetailError(err?.data?.error || err?.message || 'Không tải được chi tiết hóa đơn');
       setBillDetail(null);
     } finally {
       setDetailLoading(false);

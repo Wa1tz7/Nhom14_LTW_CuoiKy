@@ -22,8 +22,8 @@ const TenantMaintenancePage = () => {
   const fileInputRef = useRef(null);
 
   const fetchMyRequests = useCallback(async () => {
-    const res = await apiClient.get('/maintenance');
-    return res.data?.data || [];
+    const res = await apiClient('/maintenance');
+    return Array.isArray(res?.data) ? res.data : [];
   }, []);
 
   const {
@@ -92,7 +92,10 @@ const TenantMaintenancePage = () => {
 
     setSubmitting(true);
     try {
-      await apiClient.post('/maintenance', formData);
+      await apiClient('/maintenance', {
+        method: 'POST',
+        body: formData
+      });
 
       setDescription('');
       setSelectedFiles([]);
@@ -103,7 +106,7 @@ const TenantMaintenancePage = () => {
       await refetch();
     } catch (err) {
       setFormError(
-        err?.response?.data?.error || 'Không thể gửi yêu cầu bảo trì. Vui lòng thử lại.'
+        err?.data?.error || err?.message || 'Không thể gửi yêu cầu bảo trì. Vui lòng thử lại.'
       );
     } finally {
       setSubmitting(false);

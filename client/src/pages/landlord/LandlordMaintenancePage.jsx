@@ -20,8 +20,9 @@ const LandlordMaintenancePage = () => {
   const [actionSuccess, setActionSuccess] = useState('');
 
   const fetchMaintenanceList = useCallback(async () => {
-    const res = await apiClient.get('/maintenance');
-    const items = res.data?.data || [];
+    const query = statusFilter ? `?status=${encodeURIComponent(statusFilter)}` : '';
+    const res = await apiClient(`/maintenance${query}`);
+    const items = Array.isArray(res?.data) ? res.data : [];
     if (!statusFilter) return items;
     return items.filter((item) => item.status === statusFilter);
   }, [statusFilter]);
@@ -39,14 +40,15 @@ const LandlordMaintenancePage = () => {
     setUpdatingId(requestId);
 
     try {
-      await apiClient.patch(`/maintenance/${requestId}/status`, {
-        status: nextStatus
+      await apiClient(`/maintenance/${requestId}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status: nextStatus })
       });
       setActionSuccess(`Đã cập nhật trạng thái sang "${nextStatus}".`);
       await refetch();
     } catch (err) {
       setActionError(
-        err?.response?.data?.error || 'Không thể cập nhật trạng thái yêu cầu bảo trì.'
+        err?.data?.error || err?.message || 'Không thể cập nhật trạng thái yêu cầu bảo trì.'
       );
     } finally {
       setUpdatingId(null);

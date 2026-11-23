@@ -5,20 +5,24 @@ import apiClient from '../../services/apiClient';
 const TenantRoomPage = () => {
   const loadTenantData = useCallback(async () => {
     const [roomRes, agreementRes] = await Promise.all([
-      apiClient.get('/tenant/room'),
-      apiClient.get('/tenant/agreement')
+      apiClient('/tenant/room'),
+      apiClient('/tenant/agreement')
     ]);
     return {
-      room: roomRes.data?.data ?? null,
-      agreement: agreementRes.data?.data ?? null
+      room: roomRes?.data ?? null,
+      agreement: agreementRes?.data ?? null
     };
   }, []);
+
   const { data, loading, error, refetch } = useFetch(loadTenantData, {
     initialData: { room: null, agreement: null }
   });
+
   if (loading) return <p>Đang tải thông tin phòng và hợp đồng...</p>;
   if (error) return <p style={{ color: 'red' }}>{error}</p>;
+
   const { room, agreement } = data || {};
+
   return (
     <section>
       <header>
@@ -27,6 +31,7 @@ const TenantRoomPage = () => {
           Tải lại
         </button>
       </header>
+
       {!agreement || !room ? (
         <p>Bạn hiện chưa có hợp đồng thuê phòng nào đang hiệu lực.</p>
       ) : (
@@ -39,6 +44,7 @@ const TenantRoomPage = () => {
             <p>Giá phòng niêm yết: {room.rent?.toLocaleString('vi-VN')} đ/tháng</p>
             {room.description && <p>Mô tả: {room.description}</p>}
           </article>
+
           <article>
             <h3>Thông tin hợp đồng</h3>
             <p>Trạng thái hợp đồng: <strong>{agreement.status}</strong></p>
@@ -52,4 +58,5 @@ const TenantRoomPage = () => {
     </section>
   );
 };
+
 export default TenantRoomPage;
