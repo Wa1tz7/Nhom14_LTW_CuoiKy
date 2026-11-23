@@ -1,6 +1,7 @@
 import React, { useState, useCallback } from 'react';
 import useFetch from '../../hooks/useFetch';
 import apiClient from '../../services/apiClient';
+import { exportBillPdf } from '../../utils/exportBillPdf';
 
 const formatMoney = (value) => `${Number(value || 0).toLocaleString('vi-VN')} đ`;
 
@@ -88,6 +89,9 @@ const TenantBillsPage = () => {
               Trạng thái: <span>{bill.status}</span>{' '}
               <button type="button" onClick={() => handleSelectBill(bill._id)}>
                 Xem chi tiết
+              </button>{' '}
+              <button type="button" onClick={() => exportBillPdf(bill)}>
+                Xuất PDF
               </button>
             </li>
           ))}
@@ -102,16 +106,21 @@ const TenantBillsPage = () => {
 
           {!detailLoading && billDetail && (
             <div>
-              <p>Kỳ hóa đơn: <strong>{billDetail.month}</strong> | Trạng thái: <strong>{billDetail.status}</strong></p>
+              <p>
+                Kỳ hóa đơn: <strong>{billDetail.month}</strong> | Trạng thái:{' '}
+                <strong>{billDetail.status}</strong>
+              </p>
               <p>Tiền phòng: {formatMoney(billDetail.rentAmount)}</p>
               <p>
                 Tiền điện: {billDetail.electricity?.old} → {billDetail.electricity?.new}{' '}
-                (Dùng: {billDetail.electricity?.usage}, Đơn giá: {formatMoney(billDetail.electricity?.rate)}) ={' '}
+                (Dùng: {billDetail.electricity?.usage}, Đơn giá:{' '}
+                {formatMoney(billDetail.electricity?.rate)}) ={' '}
                 <strong>{formatMoney(billDetail.electricity?.amount)}</strong>
               </p>
               <p>
                 Tiền nước: {billDetail.water?.old} → {billDetail.water?.new}{' '}
-                (Dùng: {billDetail.water?.usage}, Đơn giá: {formatMoney(billDetail.water?.rate)}) ={' '}
+                (Dùng: {billDetail.water?.usage}, Đơn giá:{' '}
+                {formatMoney(billDetail.water?.rate)}) ={' '}
                 <strong>{formatMoney(billDetail.water?.amount)}</strong>
               </p>
               <p>Phí dịch vụ: {formatMoney(billDetail.serviceAmount)}</p>
@@ -119,8 +128,14 @@ const TenantBillsPage = () => {
                 <strong>Tổng thanh toán: {formatMoney(billDetail.totalAmount)}</strong>
               </p>
               {billDetail.paidAt && (
-                <p>Ngày thanh toán: {new Date(billDetail.paidAt).toLocaleDateString('vi-VN')}</p>
+                <p>
+                  Ngày thanh toán:{' '}
+                  {new Date(billDetail.paidAt).toLocaleDateString('vi-VN')}
+                </p>
               )}
+              <button type="button" onClick={() => exportBillPdf(billDetail)}>
+                Xuất PDF hóa đơn này
+              </button>
             </div>
           )}
         </article>
