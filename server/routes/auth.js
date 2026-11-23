@@ -7,9 +7,12 @@ const { requireAuth } = require('../middleware/auth');
 
 // Hàm tạo JWT token
 const generateToken = (userId, role) => {
+    if (!process.env.JWT_SECRET) {
+        throw new Error('JWT_SECRET chưa được cấu hình trong biến môi trường (.env)');
+    }
     return jwt.sign(
         { id: userId, role },
-        process.env.JWT_SECRET || 'supersecretjwtkey_change_in_production',
+        process.env.JWT_SECRET,
         { expiresIn: process.env.JWT_EXPIRES_IN || '1d' }
     );
 };
@@ -103,7 +106,6 @@ router.post('/login', async (req, res, next) => {
     }
 });
 
-// 3. GET /api/auth/me (Lấy thông tin tài khoản hiện tại qua token)
 router.get('/me', requireAuth, async (req, res) => {
     res.status(200).json({
         data: {

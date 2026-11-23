@@ -108,6 +108,16 @@ router.post('/', async (req, res, next) => {
             });
         }
 
+        if (status === 'occupied') {
+            return res.status(400).json({
+                error: 'Không thể tạo phòng với trạng thái occupied. Trạng thái này được cập nhật tự động khi lập hợp đồng.'
+            });
+        }
+
+        if (status !== undefined && !['vacant', 'under_repair'].includes(status)) {
+            return res.status(400).json({ error: 'Trạng thái phòng không hợp lệ' });
+        }
+
         if (!isValidObjectId(property)) {
             return res.status(400).json({ error: 'Định dạng ID nhà trọ không hợp lệ' });
         }
@@ -141,7 +151,7 @@ router.post('/', async (req, res, next) => {
             property,
             rent: Number(rent),
             area: Number(area),
-            status: status || 'vacant',
+            status: status ?? 'vacant',
             description: description ? description.trim() : ''
         });
 
@@ -204,9 +214,23 @@ router.patch('/:id', async (req, res, next) => {
             room.description = description.trim();
         }
 
-        // Kiểm tra luật nghiệp vụ quan trọng khi đổi trạng thái sang 'under_repair':
-        // "Phòng đang có hợp đồng active không được chuyển sang under_repair (B kiểm tra ở PATCH /rooms)"
+        // Luật nghiệp vụ trạng thái phòng:
+        // - Trạng thái occupied do Hợp đồng tự động kích hoạt khi tạo, không cho phép đổi thủ công.
+        // - Không cho phép chủ trọ tự ý chuyển trạng thái sang occupied hoặc đổi occupied sang vacant thủ công.
+        // - Phòng đang có hợp đồng active không được chuyển sang under_repair (B kiểm tra ở PATCH /rooms).
         if (status && status !== room.status) {
+            if (status === 'occupied') {
+                return res.status(400).json({
+                    error: 'Không được tự ý đổi phòng sang trạng thái đang thuê (occupied). Trạng thái này được cập nhật tự động khi lập hợp đồng.'
+                });
+            }
+
+            if (room.status === 'occupied' && status === 'vacant') {
+                return res.status(400).json({
+                    error: 'Không được tự ý đổi phòng từ đang thuê (occupied) sang còn trống (vacant). Vui lòng kết thúc hợp đồng để chuyển trạng thái.'
+                });
+            }
+
             if (status === 'under_repair') {
                 const agreementCollection = mongoose.connection.collection('agreements');
                 const activeAgreement = await agreementCollection.findOne({
@@ -221,9 +245,9 @@ router.patch('/:id', async (req, res, next) => {
                 }
             }
 
-            // Kiểm tra giá trị trạng thái hợp lệ
-            if (!['vacant', 'occupied', 'under_repair'].includes(status)) {
-                return res.status(400).json({ error: 'Trạng thái phòng không hợp lệ' });
+            // Chỉ cho phép chuyển đổi hợp lệ giữa vacant và under_repair
+            if (!['vacant', 'under_repair'].includes(status)) {
+                return res.status(400).json({ error: 'Trạng thái phòng cập nhật không hợp lệ' });
             }
 
             room.status = status;

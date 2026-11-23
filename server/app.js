@@ -4,6 +4,11 @@ const helmet = require('helmet');
 const path = require('path');
 require('dotenv').config();
 
+if (!process.env.JWT_SECRET?.trim()) {
+    console.error('JWT_SECRET chưa được cấu hình trong biến môi trường (.env). Server sẽ dừng.');
+    process.exit(1);
+}
+
 const connectDB = require('./config/db');
 const errorHandler = require('./middleware/error');
 

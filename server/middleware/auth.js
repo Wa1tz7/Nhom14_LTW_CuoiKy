@@ -14,7 +14,10 @@ const requireAuth = async (req, res, next) => {
             return res.status(401).json({ error: 'Token không hợp lệ' });
         }
 
-        const decoded = jwt.verify(token, process.env.JWT_SECRET || 'supersecretjwtkey_change_in_production'); // ktra chu ky 
+        if (!process.env.JWT_SECRET) {
+            return res.status(500).json({ error: 'JWT_SECRET chưa được cấu hình trên server' });
+        }
+        const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
         // Tìm user và loại bỏ passwordHash trước khi gắn vào req.user
         const user = await User.findById(decoded.id).select('-passwordHash');
