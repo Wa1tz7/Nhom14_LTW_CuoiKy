@@ -3,7 +3,7 @@ import useFetch from '../../hooks/useFetch';
 import apiClient from '../../services/apiClient';
 
 const MAX_FILES = 5;
-const MAX_FILE_SIZE = 5 * 1024 * 1024; 
+const MAX_FILE_SIZE = 5 * 1024 * 1024;
 const ALLOWED_TYPES = ['image/jpeg', 'image/png'];
 
 const STATUS_LABELS = {
@@ -92,11 +92,7 @@ const TenantMaintenancePage = () => {
 
     setSubmitting(true);
     try {
-      await apiClient.post('/maintenance', formData, {
-        headers: {
-          'Content-Type': 'multipart/form-data'
-        }
-      });
+      await apiClient.post('/maintenance', formData);
 
       setDescription('');
       setSelectedFiles([]);
