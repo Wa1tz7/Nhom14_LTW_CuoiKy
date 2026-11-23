@@ -1,5 +1,6 @@
 import { Routes, Route } from 'react-router-dom'
 import Layout from './components/layout/Layout.jsx'
+import ProtectedRoute from './components/ProtectedRoute.jsx'
 
 import Home from './pages/public/Home.jsx'
 import PublicRooms from './pages/public/PublicRooms.jsx'
@@ -14,7 +15,6 @@ import NotFound from './pages/NotFound.jsx'
 export default function App() {
   return (
     <Routes>
-      {/* Khu công khai: Navbar + Footer */}
       <Route element={<Layout />}>
         <Route index element={<Home />} />
         <Route path="rooms" element={<PublicRooms />} />
@@ -23,11 +23,31 @@ export default function App() {
         <Route path="register" element={<Register />} />
       </Route>
 
-      {/* Khu quản lý: Navbar + Sidebar */}
       <Route element={<Layout withSidebar />}>
-        <Route path="landlord" element={<LandlordHome />} />
-        <Route path="tenant" element={<TenantHome />} />
-        <Route path="dashboard" element={<DashboardPage />} />
+        <Route
+          path="landlord"
+          element={
+            <ProtectedRoute allowedRoles={['landlord']}>
+              <LandlordHome />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="tenant"
+          element={
+            <ProtectedRoute allowedRoles={['tenant']}>
+              <TenantHome />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="dashboard"
+          element={
+            <ProtectedRoute allowedRoles={['landlord']}>
+              <DashboardPage />
+            </ProtectedRoute>
+          }
+        />
       </Route>
 
       <Route path="*" element={<NotFound />} />
