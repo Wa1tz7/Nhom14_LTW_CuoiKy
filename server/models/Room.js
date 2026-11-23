@@ -14,7 +14,8 @@ const roomSchema = new mongoose.Schema({
     rent: {
         type: Number,
         required: true,
-        min: 0
+        min: 0,
+        validate: Number.isSafeInteger
     },
     area: {
         type: Number,
@@ -35,7 +36,6 @@ const roomSchema = new mongoose.Schema({
     timestamps: true
 });
 
-// Trong cùng 1 nhà trọ (property), tên/số phòng không được trùng nhau
 roomSchema.index({ property: 1, name: 1 }, { unique: true });
 
 module.exports = mongoose.model('Room', roomSchema);

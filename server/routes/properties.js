@@ -5,14 +5,15 @@ const Property = require('../models/Property');
 const Room = require('../models/Room');
 const { requireAuth, requireRole } = require('../middleware/auth');
 
-// Bảo vệ toàn bộ router: Chỉ Landlord đã đăng nhập mới được truy cập
+const isNonNegativeInteger = (value) =>
+    (typeof value === 'number' || (typeof value === 'string' && value.trim() !== '')) &&
+    Number.isSafeInteger(Number(value)) &&
+    Number(value) >= 0;
+
 router.use(requireAuth, requireRole('landlord'));
 
-// Hàm phụ trợ kiểm tra ObjectId hợp lệ
 const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
 
-// 1. GET /api/properties
-// Lấy danh sách nhà trọ thuộc sở hữu của chủ trọ đang đăng nhập
 router.get('/', async (req, res, next) => {
     try {
         const properties = await Property.find({ owner: req.user._id }).sort({ createdAt: -1 });
@@ -25,8 +26,6 @@ router.get('/', async (req, res, next) => {
     }
 });
 
-// 2. GET /api/properties/:id
-// Xem chi tiết 1 nhà trọ (kiểm tra đúng chủ sở hữu)
 router.get('/:id', async (req, res, next) => {
     try {
         const { id } = req.params;
@@ -41,7 +40,6 @@ router.get('/:id', async (req, res, next) => {
             return res.status(404).json({ error: 'Không tìm thấy nhà trọ' });
         }
 
-        // Kiểm tra quyền sở hữu: Property.owner phải là người đăng nhập
         if (property.owner.toString() !== req.user._id.toString()) {
             return res.status(403).json({ error: 'Bạn không có quyền truy cập nhà trọ này' });
         }
@@ -54,21 +52,19 @@ router.get('/:id', async (req, res, next) => {
     }
 });
 
-// 3. POST /api/properties
-// Tạo mới một nhà trọ
 router.post('/', async (req, res, next) => {
     try {
         const { name, address, electricityRate, waterRate, serviceFee } = req.body;
 
         if (!name || !address || electricityRate === undefined || waterRate === undefined || serviceFee === undefined) {
-            return res.status(400).json({ 
-                error: 'Vui lòng cung cấp đầy đủ: name, address, electricityRate, waterRate, serviceFee' 
+            return res.status(400).json({
+                error: 'Vui lòng cung cấp đầy đủ: name, address, electricityRate, waterRate, serviceFee'
             });
         }
 
-        if (Number(electricityRate) < 0 || Number(waterRate) < 0 || Number(serviceFee) < 0) {
-            return res.status(400).json({ 
-                error: 'Đơn giá điện, nước và phí dịch vụ phải là số không âm (>= 0)' 
+        if (![electricityRate, waterRate, serviceFee].every(isNonNegativeInteger)) {
+            return res.status(400).json({
+                error: 'Đơn giá điện, nước và phí dịch vụ phải là số nguyên không âm (>= 0)'
             });
         }
 
@@ -81,7 +77,6 @@ router.post('/', async (req, res, next) => {
             serviceFee: Number(serviceFee)
         });
 
-        // Response tạo mới theo quy ước: 201 Created và { data: {...} }
         res.status(201).json({
             data: newProperty
         });
@@ -90,8 +85,6 @@ router.post('/', async (req, res, next) => {
     }
 });
 
-// 4. PATCH /api/properties/:id
-// Cập nhật thông tin nhà trọ / đơn giá
 router.patch('/:id', async (req, res, next) => {
     try {
         const { id } = req.params;
@@ -116,22 +109,22 @@ router.patch('/:id', async (req, res, next) => {
         if (address !== undefined) property.address = address.trim();
 
         if (electricityRate !== undefined) {
-            if (Number(electricityRate) < 0) {
-                return res.status(400).json({ error: 'Đơn giá điện phải >= 0' });
+            if (!isNonNegativeInteger(electricityRate)) {
+                return res.status(400).json({ error: 'Đơn giá điện phải là số nguyên không âm' });
             }
             property.electricityRate = Number(electricityRate);
         }
 
         if (waterRate !== undefined) {
-            if (Number(waterRate) < 0) {
-                return res.status(400).json({ error: 'Đơn giá nước phải >= 0' });
+            if (!isNonNegativeInteger(waterRate)) {
+                return res.status(400).json({ error: 'Đơn giá nước phải là số nguyên không âm' });
             }
             property.waterRate = Number(waterRate);
         }
 
         if (serviceFee !== undefined) {
-            if (Number(serviceFee) < 0) {
-                return res.status(400).json({ error: 'Phí dịch vụ phải >= 0' });
+            if (!isNonNegativeInteger(serviceFee)) {
+                return res.status(400).json({ error: 'Phí dịch vụ phải là số nguyên không âm' });
             }
             property.serviceFee = Number(serviceFee);
         }
@@ -146,8 +139,6 @@ router.patch('/:id', async (req, res, next) => {
     }
 });
 
-// 5. DELETE /api/properties/:id
-// Xóa nhà trọ (Quy ước: Không xóa Property đã có hợp đồng)
 router.delete('/:id', async (req, res, next) => {
     try {
         const { id } = req.params;
@@ -166,23 +157,20 @@ router.delete('/:id', async (req, res, next) => {
             return res.status(403).json({ error: 'Bạn không có quyền xóa nhà trọ này' });
         }
 
-        // Lấy danh sách các phòng thuộc nhà trọ này
         const rooms = await Room.find({ property: id }).select('_id');
         const roomIds = rooms.map(r => r._id);
 
-        // Kiểm tra xem đã có hợp đồng nào liên kết với các phòng này chưa
         const agreementCollection = mongoose.connection.collection('agreements');
         const countAgreements = await agreementCollection.countDocuments({
             room: { $in: roomIds }
         });
 
         if (countAgreements > 0) {
-            return res.status(409).json({ 
-                error: 'Không thể xóa nhà trọ đã có phòng phát sinh hợp đồng' 
+            return res.status(409).json({
+                error: 'Không thể xóa nhà trọ đã có phòng phát sinh hợp đồng'
             });
         }
 
-        // Xóa các phòng thuộc nhà và xóa nhà trọ
         await Room.deleteMany({ property: id });
         await Property.findByIdAndDelete(id);
 

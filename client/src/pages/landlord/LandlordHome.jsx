@@ -78,6 +78,12 @@ export default function LandlordHome() {
     e.preventDefault();
     setPropertyError('');
 
+    const rates = [propForm.electricityRate, propForm.waterRate, propForm.serviceFee].map(Number);
+    if (rates.some((value) => !Number.isSafeInteger(value) || value < 0)) {
+      setPropertyError('Đơn giá điện, nước và phí dịch vụ phải là số nguyên không âm.');
+      return;
+    }
+
     try {
       const payload = {
         name: propForm.name,
@@ -139,6 +145,12 @@ export default function LandlordHome() {
   const handleRoomSubmit = async (e) => {
     e.preventDefault();
     setRoomError('');
+
+    const rent = Number(roomForm.rent);
+    if (!Number.isSafeInteger(rent) || rent < 0) {
+      setRoomError('Giá thuê phải là số nguyên không âm.');
+      return;
+    }
 
     try {
       const payload = {
@@ -293,6 +305,7 @@ export default function LandlordHome() {
                 <input
                   type="number"
                   min="0"
+                  step="1"
                   required
                   value={propForm.electricityRate}
                   onChange={(e) => setPropForm({ ...propForm, electricityRate: e.target.value })}
@@ -305,6 +318,7 @@ export default function LandlordHome() {
                 <input
                   type="number"
                   min="0"
+                  step="1"
                   required
                   value={propForm.waterRate}
                   onChange={(e) => setPropForm({ ...propForm, waterRate: e.target.value })}
@@ -317,6 +331,7 @@ export default function LandlordHome() {
                 <input
                   type="number"
                   min="0"
+                  step="1"
                   required
                   value={propForm.serviceFee}
                   onChange={(e) => setPropForm({ ...propForm, serviceFee: e.target.value })}
@@ -440,6 +455,7 @@ export default function LandlordHome() {
                 <input
                   type="number"
                   min="0"
+                  step="1"
                   required
                   value={roomForm.rent}
                   onChange={(e) => setRoomForm({ ...roomForm, rent: e.target.value })}
@@ -468,8 +484,10 @@ export default function LandlordHome() {
                   style={{ width: '100%', padding: '0.5rem', border: '1px solid #d1d5db', borderRadius: '4px' }}
                 >
                   <option value="vacant">Còn trống (vacant)</option>
-                  <option value="occupied">Đang thuê (occupied)</option>
                   <option value="under_repair">Đang sửa chữa (under_repair)</option>
+                  {roomForm.status === 'occupied' && (
+                    <option value="occupied" disabled>Đang thuê (occupied - cập nhật qua hợp đồng)</option>
+                  )}
                 </select>
               </div>
 

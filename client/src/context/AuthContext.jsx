@@ -8,7 +8,6 @@ export const AuthProvider = ({ children }) => {
   const [token, setToken] = useState(localStorage.getItem('token') || null);
   const [loading, setLoading] = useState(true);
 
-  // Khi tải lại trang: Nếu có token trong localStorage thì gọi /auth/me để xác thực phiên
   useEffect(() => {
     const initAuth = async () => {
       const storedToken = localStorage.getItem('token');
@@ -29,7 +28,6 @@ export const AuthProvider = ({ children }) => {
     initAuth();
   }, []);
 
-  // Hàm đăng nhập: gọi API /auth/login, lưu token & user vào state và localStorage
   const login = async (email, password) => {
     const res = await apiClient('/auth/login', {
       method: 'POST',
@@ -46,7 +44,6 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  // Hàm đăng ký: gọi API /auth/register (mặc định chỉ tạo tenant)
   const register = async (name, email, password) => {
     const res = await apiClient('/auth/register', {
       method: 'POST',
@@ -63,7 +60,6 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  // Hàm đăng xuất: xóa sạch trạng thái và localStorage
   const logout = () => {
     setUser(null);
     setToken(null);
@@ -85,7 +81,7 @@ export const AuthProvider = ({ children }) => {
 
   return (
     <AuthContext.Provider value={value}>
-      {!loading && children}
+      {children}
     </AuthContext.Provider>
   );
 };

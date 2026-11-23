@@ -19,17 +19,20 @@ const propertySchema = new mongoose.Schema({
     electricityRate: {
         type: Number,
         required: true,
-        min: 0
+        min: 0,
+        validate: Number.isSafeInteger
     },
     waterRate: {
         type: Number,
         required: true,
-        min: 0
+        min: 0,
+        validate: Number.isSafeInteger
     },
     serviceFee: {
         type: Number,
         required: true,
-        min: 0
+        min: 0,
+        validate: Number.isSafeInteger
     }
 }, {
     timestamps: true

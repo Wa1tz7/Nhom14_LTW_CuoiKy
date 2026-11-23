@@ -5,6 +5,11 @@ const Room = require('../models/Room');
 const Property = require('../models/Property');
 const { requireAuth, requireRole } = require('../middleware/auth');
 
+const isNonNegativeInteger = (value) =>
+    (typeof value === 'number' || (typeof value === 'string' && value.trim() !== '')) &&
+    Number.isSafeInteger(Number(value)) &&
+    Number(value) >= 0;
+
 // Toàn bộ route /rooms của chủ trọ yêu cầu đăng nhập và có role landlord
 router.use(requireAuth, requireRole('landlord'));
 
@@ -103,8 +108,8 @@ router.post('/', async (req, res, next) => {
         const { name, property, rent, area, status, description } = req.body;
 
         if (!name || !property || rent === undefined || area === undefined) {
-            return res.status(400).json({ 
-                error: 'Vui lòng cung cấp đầy đủ: name (tên phòng), property (nhà trọ), rent (giá thuê), area (diện tích)' 
+            return res.status(400).json({
+                error: 'Vui lòng cung cấp đầy đủ: name (tên phòng), property (nhà trọ), rent (giá thuê), area (diện tích)'
             });
         }
 
@@ -132,8 +137,8 @@ router.post('/', async (req, res, next) => {
             return res.status(403).json({ error: 'Bạn không sở hữu nhà trọ này để thêm phòng' });
         }
 
-        if (Number(rent) < 0) {
-            return res.status(400).json({ error: 'Giá thuê phải >= 0' });
+        if (!isNonNegativeInteger(rent)) {
+            return res.status(400).json({ error: 'Giá thuê phải là số nguyên không âm' });
         }
 
         if (Number(area) <= 0) {
@@ -197,8 +202,8 @@ router.patch('/:id', async (req, res, next) => {
         }
 
         if (rent !== undefined) {
-            if (Number(rent) < 0) {
-                return res.status(400).json({ error: 'Giá thuê phải >= 0' });
+            if (!isNonNegativeInteger(rent)) {
+                return res.status(400).json({ error: 'Giá thuê phải là số nguyên không âm' });
             }
             room.rent = Number(rent);
         }
@@ -239,8 +244,8 @@ router.patch('/:id', async (req, res, next) => {
                 });
 
                 if (activeAgreement) {
-                    return res.status(409).json({ 
-                        error: 'Phòng đang có hợp đồng active, không thể chuyển sang trạng thái đang sửa chữa (under_repair)' 
+                    return res.status(409).json({
+                        error: 'Phòng đang có hợp đồng active, không thể chuyển sang trạng thái đang sửa chữa (under_repair)'
                     });
                 }
             }
@@ -291,8 +296,8 @@ router.delete('/:id', async (req, res, next) => {
         });
 
         if (countAgreements > 0) {
-            return res.status(409).json({ 
-                error: 'Không thể xóa phòng đã từng phát sinh hợp đồng' 
+            return res.status(409).json({
+                error: 'Không thể xóa phòng đã từng phát sinh hợp đồng'
             });
         }
 
