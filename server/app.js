@@ -21,13 +21,15 @@ app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// Phục vụ ảnh tĩnh trong server/uploads theo đúng quy ước Mục 8 để hiển thị ảnh sửa chữa
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/users', require('./routes/users'));
 app.use('/api/properties', require('./routes/properties'));
 app.use('/api/rooms', require('./routes/rooms'));
+app.use('/api/agreements', require('./routes/agreements'));
+app.use('/api/readings', require('./routes/readings'));
+app.use('/api/bills', require('./routes/bill'));
 
 app.get('/api/health', (req, res) => {
     res.status(200).json({ status: 'OK', message: 'API Server is running smoothly' });

@@ -4,7 +4,7 @@ const router = require('express').Router();
 const { requireAuth, requireRole } = require('../middleware/auth');
 
 const {
-    createBulkReadings,
+    bulkCreateReadings,
     getReadings,
     getReadingById,
     deleteReading
@@ -12,7 +12,7 @@ const {
 
 router.use(requireAuth, requireRole('landlord'));
 
-router.post('/bulk', createBulkReadings);
+router.post('/bulk', bulkCreateReadings);
 router.get('/', getReadings);
 router.get('/:id', getReadingById);
 router.delete('/:id', deleteReading);
