@@ -11,6 +11,7 @@ import LandlordHome from './pages/landlord/LandlordHome.jsx'
 import TenantHome from './pages/tenant/TenantHome.jsx'
 import DashboardPage from './pages/dashboard/DashboardPage.jsx'
 import NotFound from './pages/NotFound.jsx'
+import RoomDetail from './pages/public/RoomDetail.jsx'
 
 export default function App() {
   return (
@@ -21,6 +22,7 @@ export default function App() {
         <Route path="contact" element={<Contact />} />
         <Route path="login" element={<Login />} />
         <Route path="register" element={<Register />} />
+        <Route path="rooms/:id" element={<RoomDetail />} />
       </Route>
 
       <Route element={<Layout withSidebar />}>
