@@ -1,29 +1,45 @@
 const express = require('express');
 const router = express.Router();
 const mongoose = require('mongoose');
+const path = require('path');
 
 const MaintenanceRequest = require('../models/MaintenanceRequest');
 const Agreement = require('../models/Agreement');
 const Property = require('../models/Property');
 const Room = require('../models/Room');
 const { requireAuth, requireRole } = require('../middleware/auth');
-const { uploadMaintenanceImages } = require('../middleware/upload');
+const { uploadMaintenanceImages, cleanupFiles } = require('../middleware/upload');
 
 const getUserId = (req) => req.user?._id || req.user?.id;
 const VALID_STATUSES = ['new', 'in_progress', 'completed'];
 
-// POST /api/maintenance - Tenant gửi yêu cầu bảo trì (dùng uploadMaintenanceImages của B)
+const resolveUploadedFiles = (req) => {
+  if (Array.isArray(req.files) && req.files.length > 0) {
+    return req.files;
+  }
+  if (Array.isArray(req.imagePaths) && req.imagePaths.length > 0) {
+    return req.imagePaths.map((imgPath) => ({
+      path: path.join(__dirname, '..', String(imgPath).replace(/^\/+/, ''))
+    }));
+  }
+  return [];
+};
+
+// POST /api/maintenance - Tenant gửi yêu cầu bảo trì kèm ảnh từ hợp đồng active
 router.post(
   '/',
   requireAuth,
   requireRole('tenant'),
   uploadMaintenanceImages,
   async (req, res, next) => {
+    const uploadedDiskFiles = resolveUploadedFiles(req);
+
     try {
       const userId = getUserId(req);
       const { description } = req.body;
 
       if (!description || !description.trim()) {
+        cleanupFiles(uploadedDiskFiles);
         return res.status(400).json({ error: 'Vui lòng nhập mô tả sự cố' });
       }
 
@@ -34,6 +50,7 @@ router.post(
       });
 
       if (!activeAgreement) {
+        cleanupFiles(uploadedDiskFiles);
         return res.status(403).json({ error: 'Bạn chưa có hợp đồng thuê phòng hiệu lực' });
       }
 
@@ -49,6 +66,7 @@ router.post(
 
       return res.status(201).json({ data: request });
     } catch (err) {
+      cleanupFiles(uploadedDiskFiles);
       return next(err);
     }
   }

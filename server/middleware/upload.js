@@ -6,12 +6,17 @@ const multer = require('multer');
 const MAX_FILES = 5;
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
 
+// [NOTE: Map đuôi file (.jpg/.jpeg/.png) với đúng MIME type bắt buộc]
+const EXT_TO_MIME = {
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png'
+};
+
 const MIME_TO_EXT = {
   'image/jpeg': '.jpg',
   'image/png': '.png'
 };
-
-const ALLOWED_EXTS = new Set(['.jpg', '.jpeg', '.png']);
 
 const UPLOAD_DIR = path.join(__dirname, '..', 'uploads');
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
@@ -39,13 +44,13 @@ const storage = multer.diskStorage({
   }
 });
 
+// [NOTE: Kiểm tra bắt buộc đuôi file phải khớp chính xác MIME tương ứng (.jpg/.jpeg -> image/jpeg, .png -> image/png)]
 const fileFilter = (req, file, cb) => {
   const ext = path.extname(file.originalname || '').toLowerCase();
-  const validExt = ALLOWED_EXTS.has(ext);
-  const validMime = Boolean(MIME_TO_EXT[file.mimetype]);
+  const expectedMime = EXT_TO_MIME[ext];
 
-  if (!validMime || !validExt) {
-    const err = new Error('Chỉ cho phép tải lên ảnh định dạng JPG hoặc PNG');
+  if (!expectedMime || file.mimetype !== expectedMime) {
+    const err = new Error('Đuôi file không khớp với định dạng ảnh JPEG/PNG');
     err.statusCode = 400;
     return cb(err, false);
   }
@@ -115,6 +120,15 @@ const uploadMaintenanceImages = (req, res, next) => {
       cleanupFiles(files);
     };
 
+    // [NOTE: Bổ sung cleanup khi client ngắt kết nối giữa chừng trước khi response kết thúc]
+    const handleAbortOrClose = () => {
+      if (!res.writableFinished) {
+        runCleanupOnce();
+      }
+    };
+    req.on('aborted', handleAbortOrClose);
+    res.on('close', handleAbortOrClose);
+
     if (err) {
       runCleanupOnce();
 
@@ -162,6 +176,8 @@ const uploadMaintenanceImages = (req, res, next) => {
   });
 };
 
+// [NOTE: Export thêm cleanupFiles để route maintenance xóa ảnh khi lưu DB thất bại]
 module.exports = {
-  uploadMaintenanceImages
+  uploadMaintenanceImages,
+  cleanupFiles
 };
