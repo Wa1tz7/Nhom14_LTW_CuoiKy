@@ -1,12 +1,14 @@
-const USE_MOCK = true
-const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+import apiClient from './apiClient'
 
-// payload: { name, phone, email, message, room? }
-export async function postInquiry(payload) {
-  if (USE_MOCK) {
-    await wait(500)
-    return { data: { _id: `mock-${Date.now()}`, ...payload } }
-  }
-  // TODO: apiClient.post('/public/inquiries', payload)
-  throw new Error('Chưa nối API')
+// Khách gửi liên hệ (không cần đăng nhập). payload: { name, phone, email, message, room? }
+export function postInquiry(payload) {
+  return apiClient('/public/inquiries', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+// Chủ trọ xem liên hệ gắn với phòng thuộc nhà của mình. Trả về { data, page, limit, total }.
+export function getInquiries({ page = 1, limit = 10 } = {}) {
+  return apiClient(`/inquiries?page=${page}&limit=${limit}`)
 }
