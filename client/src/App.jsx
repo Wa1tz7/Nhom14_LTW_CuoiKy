@@ -13,12 +13,10 @@ import InquiriesPage from './pages/landlord/InquiriesPage.jsx'
 import TenantHome from './pages/tenant/TenantHome.jsx'
 import DashboardPage from './pages/dashboard/DashboardPage.jsx'
 import NotFound from './pages/NotFound.jsx'
-
-// Hợp đồng và Điện nước (Minh làm trên nhánh feature/landlord-agreements-readings).
-// Sau khi merge nhánh đó: sửa đúng tên/đường dẫn file trong pages/landlord/ rồi bỏ comment
-// 2 dòng import dưới và 2 <Route> bên dưới (và 2 dòng trong Sidebar.jsx).
-// import AgreementsPage from './pages/landlord/AgreementsPage.jsx'
-// import ReadingsPage from './pages/landlord/ReadingsPage.jsx'
+import LandlordBillsPage from './pages/landlord/LandlordBillsPage.jsx'
+import LandlordMaintenancePage from './pages/landlord/LandlordMaintenancePage.jsx'
+import LandlordAgreementsPage from './pages/landlord/LandlordAgreementsPage.jsx'
+import LandlordReadingsPage from './pages/landlord/LandlordReadingsPage.jsx'
 
 const landlordOnly = (element) => (
   <ProtectedRoute allowedRoles={['landlord']}>{element}</ProtectedRoute>
@@ -41,8 +39,10 @@ export default function App() {
       <Route element={<Layout withSidebar />}>
         <Route path="landlord" element={landlordOnly(<LandlordHome />)} />
         <Route path="landlord/inquiries" element={landlordOnly(<InquiriesPage />)} />
-        {/* <Route path="landlord/agreements" element={landlordOnly(<AgreementsPage />)} /> */}
-        {/* <Route path="landlord/readings" element={landlordOnly(<ReadingsPage />)} /> */}
+        <Route path="landlord/agreements" element={landlordOnly(<LandlordAgreementsPage />)} />
+        <Route path="landlord/readings" element={landlordOnly(<LandlordReadingsPage />)} />
+        <Route path="landlord/bills" element={landlordOnly(<LandlordBillsPage />)} />
+        <Route path="landlord/maintenance" element={landlordOnly(<LandlordMaintenancePage />)} />
         <Route
           path="tenant"
           element={
