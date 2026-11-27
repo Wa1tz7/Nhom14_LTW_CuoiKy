@@ -18,10 +18,10 @@ connectDB();
 
 app.use(helmet());
 app.use(cors());
+// // config req.body  data tu phia fronend goi len 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// Phục vụ ảnh tĩnh trong server/uploads theo đúng quy ước Mục 8 để hiển thị ảnh sửa chữa
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 app.use('/api/auth', require('./routes/auth'));
