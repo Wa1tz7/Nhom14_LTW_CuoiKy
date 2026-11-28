@@ -18,6 +18,8 @@ const getList = (response) => {
 
 const LandlordAgreementsPage = () => {
   const [agreements, setAgreements] = useState([]);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
   const [rooms, setRooms] = useState([]);
   const [tenants, setTenants] = useState([]);
   const [email, setEmail] = useState('');
@@ -27,18 +29,29 @@ const LandlordAgreementsPage = () => {
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
 
-  const loadData = async () => {
+  const fetchAllVacantRooms = async () => {
+    const all = [];
+    for (let current = 1; current <= 200; current += 1) {
+      const response = await apiClient(`/rooms?status=vacant&page=${current}&limit=100`);
+      const items = getList(response);
+      all.push(...items);
+      if (items.length < 100 || all.length >= Number(response.total || 0)) return all;
+    }
+    throw new Error('Có quá nhiều phòng để tải. Vui lòng thu hẹp dữ liệu.');
+  };
+
+  const loadData = async (targetPage = page) => {
     setLoading(true);
     setError('');
-
     try {
-      const [agreementRes, roomRes] = await Promise.all([
-        apiClient('/agreements'),
-        apiClient('/rooms')
+      const [agreementRes, roomList] = await Promise.all([
+        apiClient(`/agreements?page=${targetPage}&limit=10`),
+        fetchAllVacantRooms()
       ]);
-
       setAgreements(getList(agreementRes));
-      setRooms(getList(roomRes));
+      setRooms(roomList);
+      const pages = Math.max(1, Number(agreementRes.totalPages) || Math.ceil(Number(agreementRes.total || 0) / 10) || 1);
+      setTotalPages(pages);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -47,8 +60,8 @@ const LandlordAgreementsPage = () => {
   };
 
   useEffect(() => {
-    loadData();
-  }, []);
+    loadData(page);
+  }, [page]);
 
   const updateForm = (event) => {
     const { name, value } = event.target;
@@ -91,6 +104,11 @@ const LandlordAgreementsPage = () => {
 
     if (!form.roomId || !form.tenantId || !form.startDate) {
       setError('Vui lòng chọn phòng, người thuê và ngày bắt đầu');
+      return;
+    }
+
+    if (![form.initialElectricity, form.initialWater].every((value) => value.trim() !== '' && Number.isSafeInteger(Number(value)) && Number(value) >= 0)) {
+      setError('Chỉ số điện và nước phải là số nguyên không âm');
       return;
     }
 
@@ -366,6 +384,11 @@ const LandlordAgreementsPage = () => {
             </table>
           </div>
         )}
+        <nav aria-label="Phân trang hợp đồng" style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 16 }}>
+          <button type="button" disabled={loading || page <= 1} onClick={() => setPage((old) => old - 1)}>Trang trước</button>
+          <span>Trang {page}/{totalPages}</span>
+          <button type="button" disabled={loading || page >= totalPages} onClick={() => setPage((old) => old + 1)}>Trang sau</button>
+        </nav>
       </section>
     </div>
   );
