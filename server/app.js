@@ -30,6 +30,8 @@ app.use('/api/rooms', require('./routes/rooms'));
 app.use('/api/agreements', require('./routes/agreements'));
 app.use('/api/readings', require('./routes/readings'));
 app.use('/api/bills', require('./routes/bill'));
+app.use('/api/tenant', require('./routes/tenant'));
+app.use('/api/maintenance', require('./routes/maintenance'));
 
 app.get('/api/health', (req, res) => {
     res.status(200).json({ status: 'OK', message: 'API Server is running smoothly' });
