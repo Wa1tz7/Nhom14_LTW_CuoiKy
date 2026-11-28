@@ -1,4 +1,5 @@
-import { NavLink, Link } from 'react-router-dom'
+import { NavLink, Link, useNavigate } from 'react-router-dom'
+import useAuth from '../../hooks/useAuth'
 
 const links = [
   { to: '/', label: 'Trang chủ', end: true },
@@ -7,7 +8,15 @@ const links = [
 ]
 
 export default function Navbar() {
+  const { user, isAuthenticated, isLandlord, loading, logout } = useAuth()
+  const navigate = useNavigate()
   const cls = ({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')
+
+  const handleLogout = () => {
+    logout()
+    navigate('/')
+  }
+
   return (
     <header className="navbar">
       <Link to="/" className="brand">🏠 Quản lý phòng trọ</Link>
@@ -19,9 +28,24 @@ export default function Navbar() {
         ))}
       </nav>
       <div className="nav-actions">
-        {/* TODO (B): đổi theo trạng thái đăng nhập (tên user + Đăng xuất) */}
-        <NavLink to="/login" className={cls}>Đăng nhập</NavLink>
-        <NavLink to="/register" className="btn">Đăng ký</NavLink>
+        {loading ? null : isAuthenticated ? (
+          <>
+            <NavLink to={isLandlord ? '/landlord' : '/tenant'} className={cls}>
+              Khu quản lý
+            </NavLink>
+            <span style={{ fontSize: 14, color: '#374151' }}>
+              {user?.name} ({isLandlord ? 'chủ trọ' : 'người thuê'})
+            </span>
+            <button type="button" className="btn btn-outline" onClick={handleLogout}>
+              Đăng xuất
+            </button>
+          </>
+        ) : (
+          <>
+            <NavLink to="/login" className={cls}>Đăng nhập</NavLink>
+            <NavLink to="/register" className="btn">Đăng ký</NavLink>
+          </>
+        )}
       </div>
     </header>
   )
