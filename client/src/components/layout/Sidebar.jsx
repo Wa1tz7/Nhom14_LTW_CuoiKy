@@ -11,7 +11,12 @@ const menus = {
     { to: '/landlord/inquiries', label: 'Liên hệ khách' },
     { to: '/dashboard', label: 'Dashboard' },
   ],
-  tenant: [{ to: '/tenant', label: 'Phòng của tôi', end: true }],
+    tenant: [
+    { to: '/tenant', label: 'Tổng quan', end: true },
+    { to: '/tenant/room', label: 'Phòng của tôi' },
+    { to: '/tenant/bills', label: 'Hóa đơn' },
+    { to: '/tenant/maintenance', label: 'Bảo trì' },
+  ],
 }
 
 export default function Sidebar() {

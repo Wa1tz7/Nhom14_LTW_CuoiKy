@@ -17,9 +17,15 @@ import LandlordBillsPage from './pages/landlord/LandlordBillsPage.jsx'
 import LandlordMaintenancePage from './pages/landlord/LandlordMaintenancePage.jsx'
 import LandlordAgreementsPage from './pages/landlord/LandlordAgreementsPage.jsx'
 import LandlordReadingsPage from './pages/landlord/LandlordReadingsPage.jsx'
+import TenantRoomPage from './pages/tenant/TenantRoomPage.jsx'
+import TenantBillsPage from './pages/tenant/TenantBillsPage.jsx'
+import TenantMaintenancePage from './pages/tenant/TenantMaintenancePage.jsx'
 
 const landlordOnly = (element) => (
   <ProtectedRoute allowedRoles={['landlord']}>{element}</ProtectedRoute>
+)
+const tenantOnly = (element) => (
+  <ProtectedRoute allowedRoles={['tenant']}>{element}</ProtectedRoute>
 )
 
 export default function App() {
@@ -43,14 +49,10 @@ export default function App() {
         <Route path="landlord/readings" element={landlordOnly(<LandlordReadingsPage />)} />
         <Route path="landlord/bills" element={landlordOnly(<LandlordBillsPage />)} />
         <Route path="landlord/maintenance" element={landlordOnly(<LandlordMaintenancePage />)} />
-        <Route
-          path="tenant"
-          element={
-            <ProtectedRoute allowedRoles={['tenant']}>
-              <TenantHome />
-            </ProtectedRoute>
-          }
-        />
+        <Route path="tenant" element={tenantOnly(<TenantHome />)} />
+        <Route path="tenant/room" element={tenantOnly(<TenantRoomPage />)} />
+        <Route path="tenant/bills" element={tenantOnly(<TenantBillsPage />)} />
+        <Route path="tenant/maintenance" element={tenantOnly(<TenantMaintenancePage />)} />
         <Route path="dashboard" element={landlordOnly(<DashboardPage />)} />
       </Route>
 
@@ -58,3 +60,4 @@ export default function App() {
     </Routes>
   )
 }
+ 
