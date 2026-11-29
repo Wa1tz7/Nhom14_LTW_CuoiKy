@@ -2,10 +2,10 @@ import React, { useState, useCallback } from 'react';
 import useFetch from '../../hooks/useFetch';
 import apiClient from '../../services/apiClient';
 
-const STATUS_LABELS = {
-  new: 'Mới (new)',
-  in_progress: 'Đang xử lý (in_progress)',
-  completed: 'Hoàn thành (completed)'
+const STATUS_META = {
+  new: { label: 'Mới (new)', badgeClass: 'badge-blue' },
+  in_progress: { label: 'Đang xử lý (in_progress)', badgeClass: 'badge-orange' },
+  completed: { label: 'Hoàn thành (completed)', badgeClass: 'badge-green' }
 };
 
 const NEXT_STATUS_MAP = {
@@ -57,79 +57,143 @@ const LandlordMaintenancePage = () => {
 
   return (
     <section>
-      <header>
-        <h2>Quản lý yêu cầu bảo trì (Chủ trọ)</h2>
+      <h2 className="page-title">Quản lý yêu cầu bảo trì</h2>
+      <p className="page-sub">
+        Tiếp nhận phản ánh sự cố từ người thuê, kiểm tra ảnh hiện trạng và cập nhật tiến độ xử lý.
+      </p>
 
-        <div>
-          <label htmlFor="landlord-status-filter">Lọc trạng thái: </label>
+      <div
+        className="filter-bar"
+        style={{ gridTemplateColumns: 'minmax(220px, 320px) auto auto' }}
+      >
+        <div className="field">
+          <label htmlFor="landlord-status-filter">Lọc theo trạng thái</label>
           <select
             id="landlord-status-filter"
+            className="control"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
+            disabled={loading}
           >
             <option value="">Tất cả</option>
             <option value="new">Mới (new)</option>
             <option value="in_progress">Đang xử lý (in_progress)</option>
             <option value="completed">Hoàn thành (completed)</option>
           </select>
-
-          <button type="button" onClick={refetch} disabled={loading}>
-            Làm mới
-          </button>
         </div>
-      </header>
 
-      {actionError && <p style={{ color: 'red' }}>{actionError}</p>}
-      {actionSuccess && <p style={{ color: 'green' }}>{actionSuccess}</p>}
-      {loading && <p>Đang tải danh sách yêu cầu bảo trì...</p>}
-      {error && <p style={{ color: 'red' }}>{error}</p>}
+        <button
+          type="button"
+          className="btn btn-outline"
+          onClick={() => setStatusFilter('')}
+          disabled={loading || !statusFilter}
+        >
+          Xóa lọc
+        </button>
 
-      {!loading && !error && requests.length === 0 && (
-        <p>Không có yêu cầu bảo trì nào.</p>
+        <button type="button" className="btn" onClick={refetch} disabled={loading}>
+          Làm mới
+        </button>
+      </div>
+
+      {actionError && <div className="error-box">{actionError}</div>}
+      {actionSuccess && <div className="success-box">{actionSuccess}</div>}
+
+      {loading && (
+        <div className="spinner-wrap">
+          <span className="spinner" />
+          <span>Đang tải danh sách yêu cầu bảo trì...</span>
+        </div>
       )}
 
-      {!loading && requests.length > 0 && (
-        <ul>
+      {error && (
+        <div className="error-box">
+          <span>{error}</span>
+          <button type="button" className="btn btn-outline" onClick={refetch}>
+            Thử lại
+          </button>
+        </div>
+      )}
+
+      {!loading && !error && requests.length === 0 && (
+        <div className="empty-state">Không có yêu cầu bảo trì nào.</div>
+      )}
+
+      {!loading && !error && requests.length > 0 && (
+        <div style={{ display: 'grid', gap: 14, maxWidth: 820 }}>
           {requests.map((item) => {
             const nextAction = NEXT_STATUS_MAP[item.status];
             const isUpdating = updatingId === item._id;
+            const statusInfo = STATUS_META[item.status] || {
+              label: item.status,
+              badgeClass: 'badge-gray'
+            };
 
             return (
-              <li key={item._id}>
-                <p>
-                  <strong>Trạng thái:</strong> {STATUS_LABELS[item.status] || item.status}
-                </p>
-                <p>
-                  <strong>Phòng:</strong> {item.room?.name || 'Đang cập nhật'}
-                </p>
-                <p>
-                  <strong>Người gửi:</strong>{' '}
-                  {item.tenant?.name || item.tenant?.email || 'Người thuê'}
-                </p>
-                <p>
-                  <strong>Mô tả:</strong> {item.description}
-                </p>
+              <article
+                key={item._id}
+                style={{
+                  background: 'var(--theme-surface)',
+                  border: '1px solid var(--theme-border)',
+                  borderRadius: 10,
+                  padding: 18,
+                  display: 'grid',
+                  gap: 10
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: 8,
+                    flexWrap: 'wrap'
+                  }}
+                >
+                  <div>
+                    <strong>Phòng: {item.room?.name || 'Đang cập nhật'}</strong>
+                    <span style={{ color: 'var(--theme-muted)', marginLeft: 10, fontSize: 14 }}>
+                      Người gửi: {item.tenant?.name || item.tenant?.email || 'Người thuê'}
+                    </span>
+                  </div>
+
+                  <span className={`badge ${statusInfo.badgeClass}`}>
+                    {statusInfo.label}
+                  </span>
+                </div>
+
+                <p style={{ margin: 0 }}>{item.description}</p>
+
                 {item.createdAt && (
-                  <p>
-                    <strong>Thời gian gửi:</strong>{' '}
-                    {new Date(item.createdAt).toLocaleString('vi-VN')}
-                  </p>
+                  <div style={{ fontSize: 13, color: 'var(--theme-muted)' }}>
+                    Thời gian gửi: {new Date(item.createdAt).toLocaleString('vi-VN')}
+                  </div>
                 )}
 
                 {Array.isArray(item.imagePaths) && item.imagePaths.length > 0 && (
                   <div>
-                    <strong>Ảnh đính kèm:</strong>
-                    <div>
+                    <div
+                      style={{
+                        fontSize: 13,
+                        fontWeight: 600,
+                        color: 'var(--theme-muted)',
+                        marginBottom: 6
+                      }}
+                    >
+                      Ảnh đính kèm ({item.imagePaths.length}):
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                       {item.imagePaths.map((imgPath, idx) => (
                         <img
                           key={`${item._id}-img-${idx}`}
                           src={imgPath}
                           alt={`Ảnh sự cố ${idx + 1}`}
                           style={{
-                            maxWidth: 160,
-                            maxHeight: 160,
+                            width: 120,
+                            height: 120,
                             objectFit: 'cover',
-                            marginRight: 8
+                            borderRadius: 8,
+                            border: '1px solid var(--theme-border)'
                           }}
                         />
                       ))}
@@ -137,21 +201,33 @@ const LandlordMaintenancePage = () => {
                   </div>
                 )}
 
-                {nextAction ? (
-                  <button
-                    type="button"
-                    disabled={isUpdating}
-                    onClick={() => handleUpdateStatus(item._id, nextAction.nextStatus)}
-                  >
-                    {isUpdating ? 'Đang cập nhật...' : nextAction.label}
-                  </button>
-                ) : (
-                  <span>Đã hoàn tất xử lý</span>
-                )}
-              </li>
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'flex-end',
+                    alignItems: 'center',
+                    borderTop: '1px solid var(--theme-border)',
+                    paddingTop: 10,
+                    marginTop: 2
+                  }}
+                >
+                  {nextAction ? (
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={isUpdating}
+                      onClick={() => handleUpdateStatus(item._id, nextAction.nextStatus)}
+                    >
+                      {isUpdating ? 'Đang cập nhật...' : nextAction.label}
+                    </button>
+                  ) : (
+                    <span className="badge badge-green">Đã hoàn tất xử lý</span>
+                  )}
+                </div>
+              </article>
             );
           })}
-        </ul>
+        </div>
       )}
     </section>
   );

@@ -96,14 +96,39 @@ const LandlordBillsPage = () => {
 
   return (
     <section>
-      <h2>Quản lý hóa đơn</h2>
-
-      <form onSubmit={handleFilterSubmit}>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'flex-start',
+          gap: 12,
+          flexWrap: 'wrap',
+          marginBottom: 20
+        }}
+      >
         <div>
+          <h2 className="page-title">Quản lý hóa đơn</h2>
+          <p className="page-sub" style={{ marginBottom: 0 }}>
+            Theo dõi hóa đơn hằng tháng của các phòng và xác nhận trạng thái thanh toán.
+          </p>
+        </div>
+
+        <button type="button" className="btn btn-outline" onClick={refetch} disabled={loading}>
+          Làm mới
+        </button>
+      </div>
+
+      <form
+        className="filter-bar"
+        onSubmit={handleFilterSubmit}
+        style={{ gridTemplateColumns: 'repeat(2, minmax(180px, 1fr)) auto auto' }}
+      >
+        <div className="field">
           <label htmlFor="bill-month-filter">Tháng (YYYY-MM)</label>
           <input
             id="bill-month-filter"
             type="text"
+            className="control"
             placeholder="Ví dụ: 2026-11"
             value={monthInput}
             onChange={(e) => setMonthInput(e.target.value)}
@@ -111,10 +136,11 @@ const LandlordBillsPage = () => {
           />
         </div>
 
-        <div>
+        <div className="field">
           <label htmlFor="bill-status-filter">Trạng thái</label>
           <select
             id="bill-status-filter"
+            className="control"
             value={statusFilter}
             onChange={(e) => {
               setActionError('');
@@ -130,89 +156,120 @@ const LandlordBillsPage = () => {
           </select>
         </div>
 
-        <button type="submit" disabled={loading}>
+        <button type="submit" className="btn" disabled={loading}>
           Lọc
         </button>
-        <button type="button" onClick={handleResetFilter} disabled={loading}>
+        <button
+          type="button"
+          className="btn btn-outline"
+          onClick={handleResetFilter}
+          disabled={loading}
+        >
           Xóa lọc
         </button>
       </form>
 
-      {filterError && <p style={{ color: 'red' }}>{filterError}</p>}
-      {actionError && <p style={{ color: 'red' }}>{actionError}</p>}
-      {actionSuccess && <p style={{ color: 'green' }}>{actionSuccess}</p>}
+      {filterError && <div className="error-box">{filterError}</div>}
+      {actionError && <div className="error-box">{actionError}</div>}
+      {actionSuccess && <div className="success-box">{actionSuccess}</div>}
 
-      {loading && <p>Đang tải danh sách hóa đơn...</p>}
-      {error && <p style={{ color: 'red' }}>{error}</p>}
-
-      {!loading && !error && bills.length === 0 && (
-        <p>Không có hóa đơn nào phù hợp.</p>
+      {loading && (
+        <div className="spinner-wrap">
+          <span className="spinner" />
+          <span>Đang tải danh sách hóa đơn...</span>
+        </div>
       )}
 
-      {!loading && bills.length > 0 && (
-        <table>
-          <thead>
-            <tr>
-              <th>Phòng</th>
-              <th>Tháng</th>
-              <th>Tiền phòng</th>
-              <th>Điện (kWh)</th>
-              <th>Nước (m³)</th>
-              <th>Dịch vụ</th>
-              <th>Tổng tiền</th>
-              <th>Trạng thái</th>
-              <th>Ngày thanh toán</th>
-              <th>Thao tác</th>
-            </tr>
-          </thead>
-          <tbody>
-            {bills.map((bill) => {
-              const isPaid = bill.status === 'paid';
-              const isCurrentPaying = payingId === bill._id;
+      {error && (
+        <div className="error-box">
+          <span>{error}</span>
+          <button type="button" className="btn btn-outline" onClick={refetch}>
+            Thử lại
+          </button>
+        </div>
+      )}
 
-              return (
-                <tr key={bill._id}>
-                  <td>{bill.room?.name || String(bill.room || '')}</td>
-                  <td>{bill.month}</td>
-                  <td>{formatCurrency(bill.rentAmount)}</td>
-                  <td>
-                    {bill.electricity?.usage ?? 0} ({formatCurrency(bill.electricity?.amount)})
-                  </td>
-                  <td>
-                    {bill.water?.usage ?? 0} ({formatCurrency(bill.water?.amount)})
-                  </td>
-                  <td>{formatCurrency(bill.serviceAmount)}</td>
-                  <td>
-                    <strong>{formatCurrency(bill.totalAmount)}</strong>
-                  </td>
-                  <td>{isPaid ? 'Đã thanh toán' : 'Chưa thanh toán'}</td>
-                  <td>
-                    {bill.paidAt
-                      ? new Date(bill.paidAt).toLocaleDateString('vi-VN')
-                      : '—'}
-                  </td>
-                  <td>
-                    {isPaid ? (
-                      <span>Đã thanh toán</span>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled={isCurrentPaying}
-                        onClick={() => handleMarkPaid(bill._id)}
-                      >
-                        {isCurrentPaying ? 'Đang cập nhật...' : 'Đã thanh toán'}
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+      {!loading && !error && bills.length === 0 && (
+        <div className="empty-state">Không có hóa đơn nào phù hợp.</div>
+      )}
+
+      {!loading && !error && bills.length > 0 && (
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Phòng</th>
+                <th>Tháng</th>
+                <th>Tiền phòng</th>
+                <th>Điện (kWh)</th>
+                <th>Nước (m³)</th>
+                <th>Dịch vụ</th>
+                <th>Tổng tiền</th>
+                <th>Trạng thái</th>
+                <th>Ngày thanh toán</th>
+                <th>Thao tác</th>
+              </tr>
+            </thead>
+            <tbody>
+              {bills.map((bill) => {
+                const isPaid = bill.status === 'paid';
+                const isCurrentPaying = payingId === bill._id;
+
+                return (
+                  <tr key={bill._id}>
+                    <td>
+                      <strong>{bill.room?.name || String(bill.room || '—')}</strong>
+                    </td>
+                    <td>{bill.month}</td>
+                    <td>{formatCurrency(bill.rentAmount)}</td>
+                    <td>
+                      {bill.electricity?.usage ?? 0} ({formatCurrency(bill.electricity?.amount)})
+                    </td>
+                    <td>
+                      {bill.water?.usage ?? 0} ({formatCurrency(bill.water?.amount)})
+                    </td>
+                    <td>{formatCurrency(bill.serviceAmount)}</td>
+                    <td>
+                      <strong style={{ color: 'var(--theme-link)' }}>
+                        {formatCurrency(bill.totalAmount)}
+                      </strong>
+                    </td>
+                    <td>
+                      <span className={`badge ${isPaid ? 'badge-green' : 'badge-orange'}`}>
+                        {isPaid ? 'Đã thanh toán' : 'Chưa thanh toán'}
+                      </span>
+                    </td>
+                    <td>
+                      {bill.paidAt
+                        ? new Date(bill.paidAt).toLocaleDateString('vi-VN')
+                        : '—'}
+                    </td>
+                    <td>
+                      {isPaid ? (
+                        <span style={{ color: 'var(--theme-muted)', fontSize: 13 }}>
+                          Đã xác nhận
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn"
+                          disabled={isCurrentPaying}
+                          onClick={() => handleMarkPaid(bill._id)}
+                        >
+                          {isCurrentPaying ? 'Đang cập nhật...' : 'Xác nhận đã thu'}
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
 
       {!loading && totalPages > 1 && (
-        <div>
+        <div className="pagination">
           <button
             type="button"
             disabled={page <= 1}
@@ -220,9 +277,8 @@ const LandlordBillsPage = () => {
           >
             Trang trước
           </button>
-          <span>
-            {' '}
-            Trang {page} / {totalPages}{' '}
+          <span style={{ alignSelf: 'center', padding: '0 8px', fontSize: 14 }}>
+            Trang {page} / {totalPages}
           </span>
           <button
             type="button"
