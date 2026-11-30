@@ -1,5 +1,6 @@
 import { NavLink, Link, useNavigate } from 'react-router-dom'
 import useAuth from '../../hooks/useAuth'
+import ThemeToggle from '../common/ThemeToggle.jsx'
 
 const links = [
   { to: '/', label: 'Trang chủ', end: true },
@@ -28,12 +29,13 @@ export default function Navbar() {
         ))}
       </nav>
       <div className="nav-actions">
+        <ThemeToggle />
         {loading ? null : isAuthenticated ? (
           <>
             <NavLink to={isLandlord ? '/landlord' : '/tenant'} className={cls}>
               Khu quản lý
             </NavLink>
-            <span style={{ fontSize: 14, color: '#374151' }}>
+            <span className="nav-user">
               {user?.name} ({isLandlord ? 'chủ trọ' : 'người thuê'})
             </span>
             <button type="button" className="btn btn-outline" onClick={handleLogout}>

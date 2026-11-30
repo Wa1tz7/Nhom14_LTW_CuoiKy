@@ -22,3 +22,5 @@ body { background: var(--theme-bg); color: var(--theme-text); }
 :root[data-theme="dark"] .field label { color: var(--theme-text); }
 :root[data-theme="dark"] .navbar span { color: var(--theme-text) !important; }
 :root[data-theme="dark"] .app-main [style*="background: rgb(255, 255, 255)"] { background: var(--theme-surface) !important; }
+.nav-user { font-size: 14px; color: var(--theme-muted); }
+.theme-toggle { white-space: nowrap; }

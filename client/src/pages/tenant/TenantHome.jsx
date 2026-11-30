@@ -13,7 +13,7 @@ export default function TenantHome() {
   return (
     <div>
       <h1>Xin chào{user?.name ? `, ${user.name}` : ''}</h1>
-      <p style={{ color: '#555', marginBottom: 24 }}>
+      <p style={{ color: 'var(--theme-muted)', marginBottom: 24 }}>
         Đây là khu vực dành cho người thuê. Chọn một mục bên dưới hoặc dùng menu bên trái.
       </p>
 
@@ -30,8 +30,8 @@ export default function TenantHome() {
             to={s.to}
             style={{
               display: 'block',
-              background: '#fff',
-              border: '1px solid #e5e7eb',
+              background: 'var(--theme-surface)',
+              border: '1px solid var(--theme-border)',
               borderRadius: 12,
               padding: 20,
               color: 'inherit',
@@ -40,7 +40,7 @@ export default function TenantHome() {
           >
             <div style={{ fontSize: 28 }}>{s.icon}</div>
             <h3 style={{ margin: '8px 0' }}>{s.title}</h3>
-            <p style={{ margin: 0, color: '#555' }}>{s.text}</p>
+            <p style={{ margin: 0, color: 'var(--theme-muted)' }}>{s.text}</p>
           </Link>
         ))}
       </div>

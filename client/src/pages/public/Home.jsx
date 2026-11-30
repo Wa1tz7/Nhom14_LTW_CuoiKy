@@ -13,7 +13,7 @@ export default function Home() {
         <h1 style={{ fontSize: 'clamp(1.8rem, 5vw, 2.8rem)', margin: '0 0 12px' }}>
           Tìm phòng trọ phù hợp, quản lý đơn giản
         </h1>
-        <p style={{ maxWidth: 560, margin: '0 auto 24px', color: '#555' }}>
+        <p style={{ maxWidth: 560, margin: '0 auto 24px', color: 'var(--theme-muted)' }}>
           Hệ thống quản lý phòng trọ cho chủ trọ và người thuê: từ xem phòng trống đến hợp đồng, điện nước và hóa đơn.
         </p>
         <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
@@ -33,10 +33,18 @@ export default function Home() {
         }}
       >
         {features.map((f) => (
-          <div key={f.title} style={{ background: '#fff', border: '1px solid #e5e7eb', borderRadius: 12, padding: 20 }}>
+          <div
+            key={f.title}
+            style={{
+              background: 'var(--theme-surface)',
+              border: '1px solid var(--theme-border)',
+              borderRadius: 12,
+              padding: 20,
+            }}
+          >
             <div style={{ fontSize: 28 }}>{f.icon}</div>
             <h3 style={{ margin: '8px 0' }}>{f.title}</h3>
-            <p style={{ margin: 0, color: '#555' }}>{f.text}</p>
+            <p style={{ margin: 0, color: 'var(--theme-muted)' }}>{f.text}</p>
           </div>
         ))}
       </section>
