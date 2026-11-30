@@ -1,5 +1,5 @@
 import '../../assets/landlord-workflow.css';
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import useFetch from '../../hooks/useFetch';
 import apiClient from '../../services/apiClient';
 
@@ -21,6 +21,32 @@ const LandlordBillsPage = () => {
   const [actionError, setActionError] = useState('');
   const [actionSuccess, setActionSuccess] = useState('');
   const [payingId, setPayingId] = useState(null);
+  const [agreements, setAgreements] = useState([]);
+  const [agreementId, setAgreementId] = useState('');
+  const [generateMonth, setGenerateMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  const [generating, setGenerating] = useState(false);
+  const [agreementError, setAgreementError] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadAgreements = async () => {
+      try {
+        const items = [];
+        for (let nextPage = 1; nextPage <= 200; nextPage += 1) {
+          const result = await apiClient(`/agreements?page=${nextPage}&limit=100`);
+          if (!Array.isArray(result?.data)) throw new Error('Danh sách hợp đồng không hợp lệ');
+          items.push(...result.data);
+          if (nextPage >= Number(result.totalPages || 1)) break;
+        }
+        if (!cancelled) setAgreements(items);
+      } catch (e) {
+        if (!cancelled) setAgreementError(e.message || 'Không tải được hợp đồng');
+      }
+    };
+    loadAgreements();
+    return () => { cancelled = true; };
+  }, []);
+
 
   const fetchBills = useCallback(async () => {
     const params = new URLSearchParams();
@@ -92,6 +118,32 @@ const LandlordBillsPage = () => {
     }
   };
 
+  const handleGenerateBill = async (event) => {
+    event.preventDefault();
+    setActionError('');
+    setActionSuccess('');
+    if (!agreementId || !MONTH_REGEX.test(generateMonth)) {
+      setActionError('Hãy chọn hợp đồng và tháng hóa đơn hợp lệ.');
+      return;
+    }
+    setGenerating(true);
+    try {
+      await apiClient('/bills/generate', {
+        method: 'POST',
+        body: JSON.stringify({ agreementId, month: generateMonth })
+      });
+      setActionSuccess('Đã phát hành hóa đơn cho tháng ' + generateMonth);
+      setPage(1);
+      setMonthInput(generateMonth);
+      setAppliedMonth(generateMonth);
+      await refetch();
+    } catch (e) {
+      setActionError(e.message || 'Không thể phát hành hóa đơn. Hãy kiểm tra chỉ số điện nước kỳ này.');
+    } finally {
+      setGenerating(false);
+    }
+  };
+
   const bills = billResult?.items || [];
   const totalPages = Math.max(1, billResult?.totalPages || 1);
 
@@ -102,6 +154,28 @@ const LandlordBillsPage = () => {
         <h1>Quản lý hóa đơn</h1>
         <p>Lọc hóa đơn theo tháng, theo dõi công nợ và xác nhận thanh toán.</p>
       </div></header>
+
+      <form className="lw-panel lw-filters" onSubmit={handleGenerateBill}>
+        <div className="lw-field" style={{ flex: '2 1 280px' }}>
+          <label htmlFor="generate-bill-agreement">Hợp đồng cần phát hành</label>
+          <select id="generate-bill-agreement" required value={agreementId} onChange={(event) => setAgreementId(event.target.value)}>
+            <option value="">-- Chọn hợp đồng --</option>
+            {agreements.map((agreement) => (
+              <option key={agreement._id} value={agreement._id}>
+                {agreement.room?.name || 'Phòng'} — {agreement.tenant?.name || agreement.tenant?.email || 'Người thuê'} ({agreement.status === 'active' ? 'Đang thuê' : 'Đã kết thúc'})
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="lw-field">
+          <label htmlFor="generate-bill-month">Tháng phát hành</label>
+          <input id="generate-bill-month" required type="month" value={generateMonth} onChange={(event) => setGenerateMonth(event.target.value)} />
+        </div>
+        <button className="lw-button lw-button--primary" type="submit" disabled={generating || agreements.length === 0}>
+          {generating ? 'Đang phát hành...' : 'Phát hành hóa đơn'}
+        </button>
+        {agreementError && <div role="alert" className="lw-alert lw-alert--error">{agreementError}</div>}
+      </form>
 
       <form className="lw-panel lw-filters" onSubmit={handleFilterSubmit}>
         <div className="lw-field">

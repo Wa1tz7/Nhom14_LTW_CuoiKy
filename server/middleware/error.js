@@ -25,9 +25,13 @@ const errorHandler = (err, req, res, next) => {
     }
 
     // 4. Lỗi có gán statusCode cụ thể hoặc lỗi hệ thống 500
-    const statusCode = err.statusCode || 500;
-    res.status(statusCode).json({
-        error: err.message || 'Lỗi máy chủ nội bộ'
+    const statusCode = Number(err.statusCode || err.status);
+    const safeStatus = Number.isInteger(statusCode) && statusCode >= 400 && statusCode < 600 ? statusCode : 500;
+    if (safeStatus >= 500) {
+        console.error('Lỗi API:', err);
+    }
+    res.status(safeStatus).json({
+        error: safeStatus >= 500 ? 'Lỗi máy chủ nội bộ' : (err.message || 'Yêu cầu không hợp lệ')
     });
 };
 

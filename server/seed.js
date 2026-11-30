@@ -23,6 +23,8 @@ const Room = require('./models/Room');
 const Agreement = require('./models/Agreement');
 const Bill = require('./models/Bill');
 const Inquiry = require('./models/Inquiry');
+const MeterReading = require('./models/MeterReading');
+const MaintenanceRequest = require('./models/MaintenanceRequest');
 
 const PASSWORD = 'Seed@123';
 const MONTHS = ['2026-08', '2026-09', '2026-10'];
@@ -77,6 +79,8 @@ async function cleanOldSeed() {
     const rooms = await Room.find({ property: { $in: propIds } }).select('_id');
     const roomIds = rooms.map((r) => r._id);
 
+    await MaintenanceRequest.deleteMany({ room: { $in: roomIds } });
+    await MeterReading.deleteMany({ room: { $in: roomIds } });
     await Bill.deleteMany({ room: { $in: roomIds } });
     await Agreement.deleteMany({ room: { $in: roomIds } });
     await Inquiry.deleteMany({ room: { $in: roomIds } });
@@ -142,6 +146,7 @@ async function main() {
     const agreements = await Agreement.insertMany(agreementDocs);
 
     const billDocs = [];
+    const readingDocs = [];
     const expectedRevenue = {}; // [landlord][month]
     const expectedDebt = {};    // [room]
     ACTIVE_AGREEMENTS.forEach((a, idx) => {
@@ -155,6 +160,14 @@ async function main() {
             const wNew = wOld + a.w[i];
             const total = invoiceTotal(rent, a.e[i], prop.electricityRate, a.w[i], prop.waterRate, prop.serviceFee);
             const [y, m] = month.split('-').map(Number);
+            readingDocs.push({
+                room: roomByName[a.room]._id,
+                month,
+                electricityOld: eOld,
+                electricityNew: eNew,
+                waterOld: wOld,
+                waterNew: wNew
+            });
             billDocs.push({
                 room: roomByName[a.room]._id,
                 agreement: agreements[idx]._id,
@@ -177,7 +190,16 @@ async function main() {
             wOld = wNew;
         });
     });
+    await MeterReading.insertMany(readingDocs);
     await Bill.insertMany(billDocs);
+
+    await MaintenanceRequest.insertMany([
+        { room: roomByName.P101._id, tenant: userByEmail['tenant1@seed.local']._id, description: 'Vòi nước nhà vệ sinh bị rò rỉ', status: 'new' },
+        { room: roomByName.P102._id, tenant: userByEmail['tenant2@seed.local']._id, description: 'Đèn trần chập chờn, cần kiểm tra', status: 'in_progress' },
+        { room: roomByName.A01._id, tenant: userByEmail['tenant4@seed.local']._id, description: 'Khóa cửa bị kẹt, đã được sửa', status: 'completed' }
+    ]);
+
+    console.log(`Đã tạo ${readingDocs.length} chỉ số điện nước, ${billDocs.length} hóa đơn và 3 yêu cầu bảo trì.`);
 
     await Inquiry.insertMany([
         { name: 'Nguyễn Văn An', phone: '0912345678', email: 'an@example.com', message: 'Phòng P202 còn trống không ạ?', room: roomByName.P202._id },

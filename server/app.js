@@ -40,6 +40,10 @@ app.get('/api/health', (req, res) => {
     res.status(200).json({ status: 'OK', message: 'API Server is running smoothly' });
 });
 
+app.use('/api', (req, res) => {
+    res.status(404).json({ error: 'API không tồn tại' });
+});
+
 app.use(errorHandler);
 
 const PORT = process.env.PORT || 5000;

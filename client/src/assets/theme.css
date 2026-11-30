@@ -23,4 +23,13 @@ body { background: var(--theme-bg); color: var(--theme-text); }
 :root[data-theme="dark"] .navbar span { color: var(--theme-text) !important; }
 :root[data-theme="dark"] .app-main [style*="background: rgb(255, 255, 255)"] { background: var(--theme-surface) !important; }
 .nav-user { font-size: 14px; color: var(--theme-muted); }
-.theme-toggle { white-space: nowrap; }
+.theme-toggle { white-space: nowrap; }/* Responsive navigation: keep public links reachable on small screens. */
+@media (max-width: 720px) {
+  .navbar { height: auto; min-height: 56px; padding: 10px 14px; flex-wrap: wrap; gap: 10px; }
+  .navbar .brand { margin-right: auto; }
+  .navbar .nav-links { display: flex; order: 3; flex: 1 1 100%; overflow-x: auto; gap: 4px; padding-bottom: 3px; white-space: nowrap; }
+  .navbar .nav-actions { margin-left: auto; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  .navbar .nav-user { max-width: 135px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .navbar .nav-link, .navbar .btn { padding: 7px 9px; font-size: 13px; }
+  .app-main { padding: 14px; }
+}

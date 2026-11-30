@@ -53,7 +53,7 @@ cd server
 node seed.js --yes
 ```
 
-Lenh nay **xoa du lieu cu** va tao du lieu demo: 2 chu tro, 4 nguoi thue, nha, phong, hop dong, chi so dien nuoc, hoa don va yeu cau lien he. Co the chay lai nhieu lan de reset du lieu demo.
+Lenh nay **chi xoa cac du lieu seed cu gan voi tai khoan @seed.local** va tao du lieu demo: 2 chu tro, 4 nguoi thue, nha, phong, hop dong, 12 chi so dien nuoc, 12 hoa don, 3 yeu cau bao tri va 3 yeu cau lien he. Co the chay lai nhieu lan de reset du lieu demo. **Chay tren database demo rieng**, khong chay tren database nhom dang dung de test thu cong; se mat cac thay doi thu cong gan voi tai khoan seed.
 
 ### Tai khoan demo
 
@@ -93,3 +93,13 @@ Nguoi dung khong dung vai tro se bi chan boi `ProtectedRoute`; chua dang nhap se
 - `GET /api/dashboard/vacant`, `/outstanding`, `/revenue` (chu tro, chi tinh du lieu nha cua minh)
 
 Quy uoc: thanh cong tra `{ data }`, danh sach tra `{ data, page, limit, total }`, loi tra `{ error }`.
+
+## Giá điện bậc thang (điểm cộng)
+
+Mỗi nhà trọ có thể bật giá điện bậc thang (trang `/landlord`, form nhà trọ). Mỗi bậc gồm mốc kWh cộng dồn (`upTo`) và đơn giá; bậc cuối không giới hạn (`upTo: null`). Nếu không cấu hình bậc, hệ thống dùng `electricityRate` cố định như cũ.
+
+Ví dụ `[{upTo:50,rate:1800},{upTo:100,rate:2000},{upTo:null,rate:2500}]`, dùng 120 kWh: 50×1800 + 50×2000 + 20×2500 = 240.000đ.
+
+- API: `POST/PATCH /api/properties` nhận thêm `electricityTiers` (mảng rỗng = tắt bậc thang).
+- Hóa đơn lưu sẵn chi tiết từng bậc (`electricity.tiers`) nên đổi giá sau này không làm đổi hóa đơn cũ; chi tiết hóa đơn và file PDF đều hiển thị từng bậc.
+- Test: `cd server && npm test` (có test biên bậc, nhiều bậc, cấu hình sai).
