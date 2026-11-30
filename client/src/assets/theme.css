@@ -1,0 +1,26 @@
+:root {
+  color-scheme: light;
+  --theme-bg: #f5f7fa; --theme-surface: #ffffff; --theme-text: #1f2937;
+  --theme-muted: #4b5563; --theme-border: #e5e7eb; --theme-hover: #f3f4f6;
+  --theme-active: #eff6ff; --theme-link: #2563eb;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --theme-bg: #111827; --theme-surface: #1f2937; --theme-text: #f9fafb;
+  --theme-muted: #d1d5db; --theme-border: #374151; --theme-hover: #374151;
+  --theme-active: #1e3a5f; --theme-link: #93c5fd;
+}
+body { background: var(--theme-bg); color: var(--theme-text); }
+.navbar, .sidebar, .footer, .table-wrap { background: var(--theme-surface); border-color: var(--theme-border); }
+.nav-link, .side-link, .footer { color: var(--theme-muted); }
+.nav-link:hover, .side-link:hover { background: var(--theme-hover); }
+.nav-link.active, .side-link.active { background: var(--theme-active); color: var(--theme-link); }
+.control, input, select, textarea { background-color: var(--theme-surface); color: var(--theme-text); border-color: var(--theme-border); }
+.table th, .pagination button { background: var(--theme-hover); color: var(--theme-text); border-color: var(--theme-border); }
+.table td, .table-wrap { border-color: var(--theme-border); }
+:root[data-theme="dark"] .btn-outline { background: var(--theme-surface); color: var(--theme-link); border-color: var(--theme-link); }
+:root[data-theme="dark"] .field label { color: var(--theme-text); }
+:root[data-theme="dark"] .navbar span { color: var(--theme-text) !important; }
+:root[data-theme="dark"] .app-main [style*="background: rgb(255, 255, 255)"] { background: var(--theme-surface) !important; }
+.nav-user { font-size: 14px; color: var(--theme-muted); }
+.theme-toggle { white-space: nowrap; }
