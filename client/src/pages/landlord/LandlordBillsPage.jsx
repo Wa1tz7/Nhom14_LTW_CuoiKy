@@ -1,3 +1,4 @@
+import '../../assets/landlord-workflow.css';
 import React, { useState, useCallback } from 'react';
 import useFetch from '../../hooks/useFetch';
 import apiClient from '../../services/apiClient';
@@ -95,11 +96,15 @@ const LandlordBillsPage = () => {
   const totalPages = Math.max(1, billResult?.totalPages || 1);
 
   return (
-    <section>
-      <h2>Quản lý hóa đơn</h2>
+    <section className="lw-page">
+      <header className="lw-page-header"><div>
+        <span className="lw-eyebrow">DOANH THU & THANH TOÁN</span>
+        <h1>Quản lý hóa đơn</h1>
+        <p>Lọc hóa đơn theo tháng, theo dõi công nợ và xác nhận thanh toán.</p>
+      </div></header>
 
-      <form onSubmit={handleFilterSubmit}>
-        <div>
+      <form className="lw-panel lw-filters" onSubmit={handleFilterSubmit}>
+        <div className="lw-field">
           <label htmlFor="bill-month-filter">Tháng (YYYY-MM)</label>
           <input
             id="bill-month-filter"
@@ -111,7 +116,7 @@ const LandlordBillsPage = () => {
           />
         </div>
 
-        <div>
+        <div className="lw-field">
           <label htmlFor="bill-status-filter">Trạng thái</label>
           <select
             id="bill-status-filter"
@@ -130,27 +135,27 @@ const LandlordBillsPage = () => {
           </select>
         </div>
 
-        <button type="submit" disabled={loading}>
+        <button className="lw-button lw-button--primary" type="submit" disabled={loading}>
           Lọc
         </button>
-        <button type="button" onClick={handleResetFilter} disabled={loading}>
+        <button className="lw-button lw-button--secondary" type="button" onClick={handleResetFilter} disabled={loading}>
           Xóa lọc
         </button>
       </form>
 
-      {filterError && <p style={{ color: 'red' }}>{filterError}</p>}
-      {actionError && <p style={{ color: 'red' }}>{actionError}</p>}
-      {actionSuccess && <p style={{ color: 'green' }}>{actionSuccess}</p>}
+      {filterError && <div role="alert" className="lw-alert lw-alert--error">{filterError}</div>}
+      {actionError && <div role="alert" className="lw-alert lw-alert--error">{actionError}</div>}
+      {actionSuccess && <div role="status" className="lw-alert lw-alert--success">{actionSuccess}</div>}
 
       {loading && <p>Đang tải danh sách hóa đơn...</p>}
-      {error && <p style={{ color: 'red' }}>{error}</p>}
+      {error && <div role="alert" className="lw-alert lw-alert--error">{error}</div>}
 
       {!loading && !error && bills.length === 0 && (
-        <p>Không có hóa đơn nào phù hợp.</p>
+        <div className="lw-panel lw-empty">Không có hóa đơn nào phù hợp với bộ lọc hiện tại.</div>
       )}
 
       {!loading && bills.length > 0 && (
-        <table>
+        <div className="lw-panel lw-panel--table"><div className="lw-table-scroll"><table className="lw-table">
           <thead>
             <tr>
               <th>Phòng</th>
@@ -185,7 +190,7 @@ const LandlordBillsPage = () => {
                   <td>
                     <strong>{formatCurrency(bill.totalAmount)}</strong>
                   </td>
-                  <td>{isPaid ? 'Đã thanh toán' : 'Chưa thanh toán'}</td>
+                  <td><span className={`lw-status ${isPaid ? 'lw-status--active' : 'lw-status--danger'}`}>{isPaid ? 'Đã thanh toán' : 'Chưa thanh toán'}</span></td>
                   <td>
                     {bill.paidAt
                       ? new Date(bill.paidAt).toLocaleDateString('vi-VN')
@@ -196,6 +201,7 @@ const LandlordBillsPage = () => {
                       <span>Đã thanh toán</span>
                     ) : (
                       <button
+                        className="lw-button lw-button--primary lw-button--small"
                         type="button"
                         disabled={isCurrentPaying}
                         onClick={() => handleMarkPaid(bill._id)}
@@ -208,12 +214,12 @@ const LandlordBillsPage = () => {
               );
             })}
           </tbody>
-        </table>
+        </table></div></div>
       )}
 
       {!loading && totalPages > 1 && (
-        <div>
-          <button
+        <nav className="lw-pagination" aria-label="Phân trang hóa đơn">
+          <button className="lw-button lw-button--secondary lw-button--small"
             type="button"
             disabled={page <= 1}
             onClick={() => setPage((prev) => Math.max(1, prev - 1))}
@@ -224,14 +230,14 @@ const LandlordBillsPage = () => {
             {' '}
             Trang {page} / {totalPages}{' '}
           </span>
-          <button
+          <button className="lw-button lw-button--secondary lw-button--small"
             type="button"
             disabled={page >= totalPages}
             onClick={() => setPage((prev) => Math.min(totalPages, prev + 1))}
           >
             Trang sau
           </button>
-        </div>
+        </nav>
       )}
     </section>
   );

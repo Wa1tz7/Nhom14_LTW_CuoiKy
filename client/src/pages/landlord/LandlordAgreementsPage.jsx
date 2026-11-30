@@ -1,4 +1,4 @@
-
+import '../../assets/landlord-workflow.css';
 import { useEffect, useState } from 'react';
 import apiClient from '../../services/apiClient';
 
@@ -163,26 +163,29 @@ const LandlordAgreementsPage = () => {
   );
 
   return (
-    <div style={{ padding: '24px' }}>
-      <h1>Quản lý hợp đồng</h1>
+    <div className="lw-page">
+      <header className="lw-page-header">
+        <div><span className="lw-eyebrow">QUẢN LÝ CHO THUÊ</span><h1>Quản lý hợp đồng</h1>
+          <p>Tạo hợp đồng, theo dõi thời hạn và quản lý người thuê theo từng phòng.</p></div>
+      </header>
 
       {error && (
-        <p role="alert" style={{ color: '#c62828' }}>
+        <div className="lw-alert lw-alert--error" role="alert">
           {error}
-        </p>
+        </div>
       )}
 
       {message && (
-        <p role="status" style={{ color: '#217a39' }}>
+        <div className="lw-alert lw-alert--success" role="status">
           {message}
-        </p>
+        </div>
       )}
 
-      <section style={{ marginBottom: '32px' }}>
-        <h2>Tạo hợp đồng mới</h2>
+      <section className="lw-panel">
+        <div className="lw-section-heading"><div><h2>Tạo hợp đồng mới</h2><p>Điền thông tin chính xác trước khi lưu vào hệ thống.</p></div></div>
 
-        <form onSubmit={createAgreement}>
-          <div style={{ marginBottom: '12px' }}>
+        <form className="lw-form-grid" onSubmit={createAgreement}>
+          <div className="lw-field lw-field--wide">
             <label htmlFor="agreement-room">
               Phòng trọ
             </label>
@@ -203,7 +206,7 @@ const LandlordAgreementsPage = () => {
             </select>
           </div>
 
-          <div style={{ marginBottom: '12px' }}>
+          <div className="lw-field lw-field--wide">
             <label htmlFor="tenant-email">
               Tìm người thuê theo email
             </label>
@@ -220,12 +223,12 @@ const LandlordAgreementsPage = () => {
               placeholder="tenant@example.com"
             />
 
-            <button type="button" onClick={searchTenant}>
+            <button className="lw-button lw-button--secondary" type="button" onClick={searchTenant}>
               Tìm người thuê
             </button>
           </div>
 
-          <div style={{ marginBottom: '12px' }}>
+          <div className="lw-field">
             <label htmlFor="agreement-tenant">
               Người thuê
             </label>
@@ -246,7 +249,7 @@ const LandlordAgreementsPage = () => {
             </select>
           </div>
 
-          <div style={{ marginBottom: '12px' }}>
+          <div className="lw-field">
             <label htmlFor="agreement-start">
               Ngày bắt đầu
             </label>
@@ -261,7 +264,7 @@ const LandlordAgreementsPage = () => {
             />
           </div>
 
-          <div style={{ marginBottom: '12px' }}>
+          <div className="lw-field">
             <label htmlFor="initial-electricity">
               Chỉ số điện ban đầu
             </label>
@@ -278,7 +281,7 @@ const LandlordAgreementsPage = () => {
             />
           </div>
 
-          <div style={{ marginBottom: '12px' }}>
+          <div className="lw-field">
             <label htmlFor="initial-water">
               Chỉ số nước ban đầu
             </label>
@@ -295,27 +298,20 @@ const LandlordAgreementsPage = () => {
             />
           </div>
 
-          <button type="submit" disabled={saving}>
+          <button className="lw-button lw-button--primary lw-form-action" type="submit" disabled={saving}>
             {saving ? 'Đang tạo...' : 'Tạo hợp đồng'}
           </button>
         </form>
       </section>
 
-      <section>
-        <h2>Danh sách hợp đồng</h2>
+      <section className="lw-panel">
+        <div className="lw-section-heading"><div><h2>Danh sách hợp đồng</h2><p>Theo dõi hợp đồng đang hiệu lực và đã kết thúc.</p></div><span className="lw-count">{agreements.length} hợp đồng trên trang</span></div>
 
         {loading ? (
           <p>Đang tải dữ liệu...</p>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table
-              border="1"
-              cellPadding="10"
-              style={{
-                width: '100%',
-                borderCollapse: 'collapse'
-              }}
-            >
+          <div className="lw-table-scroll">
+            <table className="lw-table">
               <thead>
                 <tr>
                   <th>Phòng</th>
@@ -352,20 +348,15 @@ const LandlordAgreementsPage = () => {
                         ?.toLocaleString('vi-VN')}đ
                     </td>
 
-                    <td>
-                      {agreement.status === 'active'
-                        ? 'Đang hiệu lực'
-                        : 'Đã kết thúc'}
-                    </td>
+                    <td><span className={`lw-status ${agreement.status === 'active' ? 'lw-status--active' : 'lw-status--muted'}`}>
+                      {agreement.status === 'active' ? 'Đang hiệu lực' : 'Đã kết thúc'}
+                    </span></td>
 
                     <td>
                       {agreement.status === 'active' && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            endAgreement(agreement._id)
-                          }
-                        >
+                        <button className="lw-button lw-button--danger lw-button--small"
+                          type="button" disabled={saving}
+                          onClick={() => endAgreement(agreement._id)}>
                           Kết thúc
                         </button>
                       )}
@@ -384,10 +375,10 @@ const LandlordAgreementsPage = () => {
             </table>
           </div>
         )}
-        <nav aria-label="Phân trang hợp đồng" style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 16 }}>
-          <button type="button" disabled={loading || page <= 1} onClick={() => setPage((old) => old - 1)}>Trang trước</button>
+        <nav className="lw-pagination" aria-label="Phân trang hợp đồng">
+          <button className="lw-button lw-button--secondary lw-button--small" type="button" disabled={loading || page <= 1} onClick={() => setPage((old) => old - 1)}>Trang trước</button>
           <span>Trang {page}/{totalPages}</span>
-          <button type="button" disabled={loading || page >= totalPages} onClick={() => setPage((old) => old + 1)}>Trang sau</button>
+          <button className="lw-button lw-button--secondary lw-button--small" type="button" disabled={loading || page >= totalPages} onClick={() => setPage((old) => old + 1)}>Trang sau</button>
         </nav>
       </section>
     </div>
