@@ -1,4 +1,3 @@
-/* Scoped landlord workflow styles: does not change D/C pages. */
 .lw-page {
   --lw-surface: var(--surface, #ffffff);
   --lw-bg: var(--bg, #f5f7fb);
@@ -91,4 +90,5 @@
   .lw-filter-row input { max-width: none; }
   .lw-count { white-space: normal; }
   .lw-pagination { justify-content: center; }
+}
 }
