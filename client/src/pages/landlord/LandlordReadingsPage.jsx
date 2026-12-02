@@ -1,102 +1,78 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import {
-  clearReadingsStatus,
-  loadReadingsSheet,
-  saveBulkReadings
-} from '../../store/readingsSlice';
+import { clearReadingsStatus, loadReadingsSheet, saveBulkReadings } from '../../store/readingsSlice';
+import { agreementCoversMonth, currentLocalMonth, idOf, propertyIdOfRoom, propertyNameOfRoom } from '../../utils/landlordRoomUtils';
 import './LandlordReadingsPage.css';
 
-const idOf = (value) =>
-  value && typeof value === 'object' ? String(value._id) : String(value || '');
-
-const currentMonth = () => {
-  const today = new Date();
-  return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
-};
-
-const activeDuringMonth = (agreement, month) => {
-  const monthStart = `${month}-01`;
-  const [year, part] = month.split('-').map(Number);
-  const nextMonthStart = new Date(Date.UTC(year, part, 1))
-    .toISOString().slice(0, 10);
-  const start = agreement.startDate?.slice(0, 10);
-  const end = agreement.endDate?.slice(0, 10);
-  return Boolean(start && start < nextMonthStart && (!end || end >= monthStart));
+const FIELDS = ['electricityOld', 'electricityNew', 'waterOld', 'waterNew'];
+const isGoodReading = (value) => value !== '' && value != null && Number.isSafeInteger(Number(value)) && Number(value) >= 0;
+const used = (oldValue, newValue) => {
+  if (!isGoodReading(oldValue) || !isGoodReading(newValue)) return null;
+  return Number(newValue) - Number(oldValue);
 };
 
 const buildSheet = ({ month, rooms, agreements, history }) => {
+  const ownedRooms = new Map(rooms.map((room) => [idOf(room), room]));
   const byRoom = new Map();
   for (const agreement of agreements) {
-    if (!activeDuringMonth(agreement, month)) continue;
+    if (!agreementCoversMonth(agreement, month)) continue;
     const roomId = idOf(agreement.room);
-    const existing = byRoom.get(roomId) || [];
-    existing.push(agreement);
-    byRoom.set(roomId, existing);
+    if (!ownedRooms.has(roomId)) continue;
+    const matching = byRoom.get(roomId) || [];
+    matching.push(agreement);
+    byRoom.set(roomId, matching);
   }
-
-  const roomNames = new Map(rooms.map((room) => [String(room._id), room.name]));
-  const result = [];
+  const rows = [];
   for (const [roomId, matches] of byRoom) {
-    if (!roomNames.has(roomId)) continue;
+    const room = ownedRooms.get(roomId);
     const agreement = matches[0];
-    const agreementStartMonth = agreement.startDate.slice(0, 7);
-    const earlier = history
-      .filter((item) =>
-        idOf(item.room) === roomId &&
-        item.month >= agreementStartMonth && item.month < month
-      )
+    const startMonth = String(agreement.startDate).slice(0, 7);
+    const earlier = history.filter((entry) => idOf(entry.room) === roomId && entry.month >= startMonth && entry.month < month)
       .sort((a, b) => b.month.localeCompare(a.month));
-    const saved = history.find((item) =>
-      idOf(item.room) === roomId && item.month === month
-    );
-    const electricityOld = saved?.electricityOld ??
-      earlier[0]?.electricityNew ?? agreement.initialElectricity;
-    const waterOld = saved?.waterOld ??
-      earlier[0]?.waterNew ?? agreement.initialWater;
-    result.push({
+    const saved = history.find((entry) => idOf(entry.room) === roomId && entry.month === month);
+    rows.push({
       roomId,
-      name: roomNames.get(roomId),
+      name: room.name,
+      houseId: propertyIdOfRoom(room),
+      houseName: propertyNameOfRoom(room) || `Nhà #${propertyIdOfRoom(room).slice(-6)}`,
       multipleAgreements: matches.length > 1,
       saved: Boolean(saved),
-      electricityOld: String(electricityOld ?? ''),
+      electricityOld: String(saved?.electricityOld ?? earlier[0]?.electricityNew ?? agreement.initialElectricity ?? ''),
       electricityNew: String(saved?.electricityNew ?? ''),
-      waterOld: String(waterOld ?? ''),
+      waterOld: String(saved?.waterOld ?? earlier[0]?.waterNew ?? agreement.initialWater ?? ''),
       waterNew: String(saved?.waterNew ?? '')
     });
   }
-  return result.sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+  return rows.sort((a, b) => a.houseName.localeCompare(b.houseName, 'vi') || a.name.localeCompare(b.name, 'vi'));
 };
 
 export default function LandlordReadingsPage() {
   const dispatch = useDispatch();
-  const { rooms, agreements, history, loading, saving, error, saveResult } =
-    useSelector((state) => state.readings);
-  const [month, setMonth] = useState(currentMonth);
+  const { rooms, agreements, history, loading, saving, error, saveResult } = useSelector((state) => state.readings);
+  const [month, setMonth] = useState(currentLocalMonth);
+  const [houseFilter, setHouseFilter] = useState('');
   const [edits, setEdits] = useState({});
   const [rowErrors, setRowErrors] = useState({});
   const [notice, setNotice] = useState('');
 
   useEffect(() => {
-    setEdits({});
-    setRowErrors({});
-    setNotice('');
+    setEdits({}); setRowErrors({}); setNotice(''); setHouseFilter('');
     dispatch(clearReadingsStatus());
     dispatch(loadReadingsSheet(month));
   }, [dispatch, month]);
 
-  const baseRows = useMemo(
-    () => buildSheet({ month, rooms, agreements, history }),
-    [month, rooms, agreements, history]
-  );
-  const rows = baseRows.map((row) => ({ ...row, ...edits[row.roomId] }));
+  const baseRows = useMemo(() => buildSheet({ month, rooms, agreements, history }), [month, rooms, agreements, history]);
+  const houses = useMemo(() => {
+    const unique = new Map();
+    for (const row of baseRows) if (row.houseId && !unique.has(row.houseId)) unique.set(row.houseId, row.houseName);
+    return [...unique].sort((a, b) => a[1].localeCompare(b[1], 'vi'));
+  }, [baseRows]);
+  const fullRows = baseRows.map((row) => ({ ...row, ...edits[row.roomId] }));
+  const rows = houseFilter ? fullRows.filter((row) => row.houseId === houseFilter) : fullRows;
 
   const changeReading = (roomId, field, value) => {
-    setEdits((previous) => ({
-      ...previous,
-      [roomId]: { ...previous[roomId], [field]: value }
-    }));
-    setRowErrors((previous) => ({ ...previous, [roomId]: '' }));
+    setEdits((before) => ({ ...before, [roomId]: { ...before[roomId], [field]: value } }));
+    setRowErrors((before) => ({ ...before, [roomId]: '' }));
     setNotice('');
   };
 
@@ -105,42 +81,33 @@ export default function LandlordReadingsPage() {
     if (loading || saving) return;
     const errors = {};
     const payload = [];
-
+    // Chỉ lưu các phòng của nhà trọ đang lọc; không tác động phòng đang ẩn.
     for (const row of rows) {
       if (row.saved || row.multipleAgreements) continue;
-      const fields = [row.electricityOld, row.electricityNew, row.waterOld, row.waterNew];
-      if (fields.some((value) => value === '')) {
-        errors[row.roomId] = 'Cần nhập chỉ số mới (điện và nước)';
-        continue;
-      }
-      const values = fields.map(Number);
-      if (values.some((value) => !Number.isSafeInteger(value) || value < 0)) {
-        errors[row.roomId] = 'Chỉ số phải là số nguyên không âm';
-        continue;
-      }
-      const [electricityOld, electricityNew, waterOld, waterNew] = values;
+      const values = FIELDS.map((field) => row[field]);
+      if (values.some((v) => v === '')) { errors[row.roomId] = 'Nhập đủ chỉ số mới của điện và nước'; continue; }
+      if (values.some((v) => !isGoodReading(v))) { errors[row.roomId] = 'Chỉ số phải là số nguyên không âm'; continue; }
+      const [electricityOld, electricityNew, waterOld, waterNew] = values.map(Number);
       if (electricityNew < electricityOld || waterNew < waterOld) {
-        errors[row.roomId] = 'Chỉ số mới không được nhỏ hơn chỉ số cũ';
-        continue;
+        errors[row.roomId] = 'Chỉ số mới không được thấp hơn chỉ số cũ'; continue;
       }
       payload.push({ roomId: row.roomId, electricityOld, electricityNew, waterOld, waterNew });
     }
-
-    if (payload.length === 0) {
+    if (!payload.length) {
       setRowErrors(errors);
-      setNotice('Không có dòng hợp lệ mới để lưu');
+      setNotice('Không có chỉ số hợp lệ chưa lưu trong nhà trọ đang chọn.');
       return;
     }
-
     try {
       const result = await dispatch(saveBulkReadings({ month, readings: payload })).unwrap();
       for (const item of result.results || []) {
         if (!item.success) {
           const roomId = item.roomId || payload[item.index]?.roomId;
-          if (roomId) errors[roomId] = item.error || 'Không lưu được chỉ số';
+          if (roomId) errors[roomId] = typeof item.error === 'string' ? item.error : (item.error?.message || 'Không lưu được chỉ số');
         }
       }
-      setNotice(`Lưu thành công ${result.successCount ?? 0} dòng; thất bại ${result.failedCount ?? 0} dòng.`);
+      setNotice(`Lưu thành công ${result.successCount ?? 0} phòng; thất bại ${result.failedCount ?? 0} phòng.`);
+      setRowErrors(errors);
       await dispatch(loadReadingsSheet(month)).unwrap();
       setEdits((current) => {
         const next = { ...current };
@@ -149,224 +116,114 @@ export default function LandlordReadingsPage() {
         }
         return next;
       });
-      setRowErrors(errors);
     } catch (caught) {
       setRowErrors(errors);
-      setNotice(caught?.message || String(caught) || 'Không thể lưu chỉ số');
+      setNotice(typeof caught === 'string' ? caught : (caught?.message || 'Lưu chỉ số thất bại.'));
     }
   };
 
-  const FIELDS = ['electricityOld', 'electricityNew', 'waterOld', 'waterNew'];
-  const toNum = (v) => (v === '' || v == null ? null : Number(v));
-  const usage = (oldV, newV) => {
-    const a = toNum(oldV);
-    const b = toNum(newV);
-    if (a === null || b === null || Number.isNaN(a) || Number.isNaN(b)) return null;
-    return b - a;
-  };
-
   const shiftMonth = (delta) => {
-    const [y, m] = month.split('-').map(Number);
-    const d = new Date(Date.UTC(y, m - 1 + delta, 1));
-    setMonth(`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`);
+    const [year, number] = month.split('-').map(Number);
+    const next = new Date(Date.UTC(year, number - 1 + delta, 1));
+    setMonth(`${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, '0')}`);
   };
 
-  const editable = rows.filter((r) => !r.saved && !r.multipleAgreements);
-  const savedCount = rows.filter((r) => r.saved).length;
-  const errorCount = Object.values(rowErrors).filter(Boolean).length;
-  const filledCount = editable.filter((r) => r.electricityNew !== '' && r.waterNew !== '').length;
-  const percent = rows.length ? Math.round((savedCount / rows.length) * 100) : 0;
+  const savedCount = rows.filter((row) => row.saved).length;
+  const editable = rows.filter((row) => !row.saved && !row.multipleAgreements);
+  const errorCount = rows.filter((row) => Boolean(rowErrors[row.roomId])).length;
+  const filledCount = editable.filter((row) => row.electricityNew !== '' && row.waterNew !== '').length;
   const busy = loading || saving;
-  const [yy, mm] = month.split('-');
+  const [year, number] = month.split('-');
+  const pct = rows.length ? Math.round(savedCount / rows.length * 100) : 0;
 
   return (
-    <div className="rd">
-      <div className="rd-head">
-        <div>
-          <h1 className="rd-title">Nhập chỉ số điện nước</h1>
-          <p className="rd-sub">
-            Chọn tháng rồi nhập chỉ số mới cho từng phòng. Chỉ số cũ được lấy tự động từ hợp đồng hoặc tháng trước.
-          </p>
+    <main className="rd">
+      <header className="rd-head">
+        <div><h1 className="rd-title">Nhập chỉ số điện nước</h1>
+          <p className="rd-sub">Chọn tháng và nhà trọ. Nhập <strong>số trên công tơ cuối kỳ</strong>, không nhập lượng tiêu thụ. Hệ thống tự tính chênh lệch.</p>
         </div>
         <div className="rd-month">
-          <button type="button" className="rd-month-btn" onClick={() => shiftMonth(-1)}
-            disabled={saving} aria-label="Tháng trước">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
-          </button>
-          <label htmlFor="reading-month">Tháng</label>
-          <input
-            id="reading-month"
-            type="month"
-            value={month}
-            onChange={(event) => event.target.value && setMonth(event.target.value)}
-            disabled={saving}
-          />
-          <button type="button" className="rd-month-btn" onClick={() => shiftMonth(1)}
-            disabled={saving} aria-label="Tháng sau">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 18l6-6-6-6" /></svg>
-          </button>
+          <button type="button" className="rd-month-btn" aria-label="Tháng trước" disabled={saving} onClick={() => shiftMonth(-1)}>‹</button>
+          <label htmlFor="rd-month-value">Tháng</label>
+          <input id="rd-month-value" type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} disabled={saving}/>
+          <button type="button" className="rd-month-btn" aria-label="Tháng sau" disabled={saving} onClick={() => shiftMonth(1)}>›</button>
         </div>
+      </header>
+      <div className="rd-house-filter">
+        <label htmlFor="rd-house">Lọc theo nhà trọ</label>
+        <select id="rd-house" value={houseFilter} disabled={busy}
+          onChange={(e) => { setHouseFilter(e.target.value); setNotice(''); setRowErrors({}); }}>
+          <option value="">Tất cả nhà trọ ({houses.length})</option>
+          {houses.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+        </select>
       </div>
-
-      <div className="rd-stats">
-        <div className="rd-stat">
-          <div className="rd-stat-label">Phòng có hợp đồng · {mm}/{yy}</div>
-          <div className="rd-stat-value">{rows.length}</div>
-        </div>
-        <div className="rd-stat ok">
-          <div className="rd-stat-label">Đã lưu</div>
-          <div className="rd-stat-value">{savedCount}</div>
-          <div className="rd-progress" aria-hidden="true"><span style={{ width: `${percent}%` }} /></div>
-        </div>
-        <div className="rd-stat warn">
-          <div className="rd-stat-label">Chờ nhập</div>
-          <div className="rd-stat-value">{editable.length}</div>
-        </div>
-        <div className={`rd-stat${errorCount ? ' err' : ''}`}>
-          <div className="rd-stat-label">Dòng lỗi</div>
-          <div className="rd-stat-value">{errorCount}</div>
-        </div>
-      </div>
-
-      {error && (
-        <div role="alert" className="rd-alert error">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><path d="M12 8v4M12 16h.01" /></svg>
-          <span>{error}</span>
-        </div>
-      )}
-      {notice && (
-        <div role="status" className={`rd-alert ${errorCount ? 'warn' : 'info'}`}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 11.08V12a10 10 0 11-5.93-9.14" /><path d="M22 4L12 14.01l-3-3" /></svg>
-          <span>{notice}</span>
-        </div>
-      )}
-      {saveResult?.failedCount > 0 && (
-        <div role="alert" className="rd-alert error">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" /><path d="M12 9v4M12 17h.01" /></svg>
-          <span>Các dòng lỗi đã được đánh dấu trong bảng.</span>
-        </div>
-      )}
-
+      <section className="rd-stats" aria-label="Tổng quan nhập điện nước">
+        <div className="rd-stat"><div className="rd-stat-label">Phòng có hợp đồng · {number}/{year}</div><div className="rd-stat-value">{rows.length}</div></div>
+        <div className="rd-stat ok"><div className="rd-stat-label">Đã lưu</div><div className="rd-stat-value">{savedCount}</div>
+          <div className="rd-progress" aria-hidden="true"><span style={{ width: `${pct}%` }}/></div></div>
+        <div className="rd-stat warn"><div className="rd-stat-label">Chờ nhập</div><div className="rd-stat-value">{editable.length}</div></div>
+        <div className={`rd-stat${errorCount ? ' err' : ''}`}><div className="rd-stat-label">Dòng lỗi</div><div className="rd-stat-value">{errorCount}</div></div>
+      </section>
+      {error && <div role="alert" className="rd-alert error">{typeof error === 'string' ? error : String(error)}</div>}
+      {notice && <div role="status" className={`rd-alert ${errorCount ? 'warn' : 'info'}`}>{notice}</div>}
+      {saveResult?.failedCount > 0 && <div role="alert" className="rd-alert warn">Các phòng lưu thất bại được đánh dấu ở bảng.</div>}
       <form onSubmit={submit} className="rd-card">
-        <div className="rd-scroll">
-          <table className="rd-table">
-            <thead>
-              <tr className="rd-group">
-                <th rowSpan={2}>Phòng</th>
-                <th colSpan={2} className="elec">
-                  <span className="rd-group-label">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L4 14h6l-1 8 9-12h-6z" /></svg>
-                    Điện (kWh)
-                  </span>
-                </th>
-                <th colSpan={2} className="water">
-                  <span className="rd-group-label">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5S5 10 5 14.5a7 7 0 0014 0C19 10 12 2.5 12 2.5z" /></svg>
-                    Nước (m³)
-                  </span>
-                </th>
-                <th rowSpan={2}>Trạng thái</th>
-              </tr>
-              <tr className="rd-cols">
-                <th className="num">Cũ</th><th className="num">Mới</th>
-                <th className="num">Cũ</th><th className="num">Mới</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading && rows.length === 0 && [0, 1, 2].map((i) => (
-                <tr key={`sk${i}`}>
-                  {[0, 1, 2, 3, 4, 5].map((c) => (
-                    <td key={c}><div className="rd-skel" style={{ width: c === 0 ? 120 : 70, marginLeft: c > 0 && c < 5 ? 'auto' : 0 }} /></td>
-                  ))}
-                </tr>
-              ))}
-              {!loading && rows.length === 0 && (
-                <tr>
-                  <td colSpan={6} className="rd-empty">
-                    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z" /><path d="M9 22V12h6v10" /></svg>
-                    <strong>Không có hợp đồng thuộc tháng đã chọn</strong>
-                    Hãy thử chọn tháng khác hoặc tạo hợp đồng thuê mới.
-                  </td>
-                </tr>
-              )}
-              {rows.map((row) => {
-                const blocked = row.saved || row.multipleAgreements || saving || loading;
-                const rowError = rowErrors[row.roomId];
-                const eUse = usage(row.electricityOld, row.electricityNew);
-                const wUse = usage(row.waterOld, row.waterNew);
-                const statusClass = row.saved ? 'saved' : rowError ? 'error' : row.multipleAgreements ? 'check' : 'pending';
-                const statusText = row.saved ? 'Đã lưu' : rowError ? 'Có lỗi' : row.multipleAgreements ? 'Cần kiểm tra' : 'Chưa lưu';
-                return (
-                  <tr key={row.roomId}
-                    className={`rd-row${row.saved ? ' saved' : ''}${rowError ? ' has-error' : ''}`}>
-                    <td>
-                      <div className="rd-room">
-                        <div className="rd-room-icon" aria-hidden="true">
-                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 21h18M5 21V4a1 1 0 011-1h12a1 1 0 011 1v17" /><path d="M15 12h.01" /></svg>
-                        </div>
-                        <div>
-                          <div className="rd-room-name">{row.name}</div>
-                          {row.multipleAgreements && (
-                            <p className="rd-row-warn">Có nhiều hợp đồng trong tháng; cần xử lý riêng</p>
-                          )}
-                          {rowError && (
-                            <p role="alert" className="rd-row-error">
-                              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><path d="M12 8v4M12 16h.01" /></svg>
-                              {rowError}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                    </td>
-                    {FIELDS.map((field) => {
-                      const oldValue = field.endsWith('Old');
-                      const isElec = field.startsWith('electricity');
-                      const delta = isElec ? eUse : wUse;
-                      const negative = !oldValue && delta !== null && delta < 0;
-                      return (
-                        <td key={field} className="num">
-                          <div className="rd-cell">
-                            <input
-                              className={`rd-input${negative ? ' invalid' : ''}`}
-                              aria-label={`${row.name} ${field}`}
-                              aria-invalid={negative || undefined}
-                              type="number" min="0" step="1"
-                              inputMode="numeric"
-                              placeholder={oldValue ? '' : 'Nhập'}
-                              value={row[field]}
-                              readOnly={oldValue || row.saved}
-                              disabled={blocked && !row.saved}
-                              onChange={(event) => changeReading(row.roomId, field, event.target.value)}
-                            />
-                            {!oldValue && (
-                              <span className={`rd-use ${negative ? 'bad' : isElec ? 'elec' : 'water'}`}>
-                                {delta === null ? '' : negative ? 'Nhỏ hơn chỉ số cũ' : `Dùng ${delta.toLocaleString('vi-VN')}`}
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                      );
-                    })}
-                    <td><span className={`rd-pill ${statusClass}`}>{statusText}</span></td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        <div className="rd-foot">
-          <span className="rd-hint">
-            {editable.length > 0
-              ? <>Đã nhập đủ <strong>{filledCount}/{editable.length}</strong> phòng chờ lưu. Dòng chưa nhập sẽ báo lỗi trong bảng.</>
-              : rows.length > 0 ? 'Tất cả phòng trong tháng này đã được xử lý.' : ' '}
-          </span>
-          <button type="submit" className="rd-submit"
-            disabled={busy || rows.every((r) => r.saved || r.multipleAgreements)}>
-            {saving && <span className="rd-spin" aria-hidden="true" />}
-            {saving ? 'Đang lưu...' : 'Lưu chỉ số hợp lệ'}
-          </button>
-        </div>
+        <div className="rd-scroll"><table className="rd-table">
+          <thead><tr className="rd-group"><th rowSpan={2}>Nhà trọ / Phòng</th>
+            <th className="elec" colSpan={2}>⚡ Điện (kWh)</th><th className="water" colSpan={2}>💧 Nước (m³)</th>
+            <th rowSpan={2}>Trạng thái</th></tr>
+            <tr className="rd-cols"><th className="num">Cũ</th><th className="num">Mới</th><th className="num">Cũ</th><th className="num">Mới</th></tr></thead>
+          <tbody>
+            {loading && rows.length === 0 && <tr><td className="rd-empty" colSpan={6}>Đang tải bảng chỉ số...</td></tr>}
+            {!loading && rows.length === 0 && <tr><td className="rd-empty" colSpan={6}>
+              <strong>Không có hợp đồng phù hợp</strong>
+              Hãy chọn nhà trọ/tháng khác hoặc tạo hợp đồng mới trước khi nhập chỉ số.
+            </td></tr>}
+            {rows.map((row) => {
+              const electricityUsage = used(row.electricityOld, row.electricityNew);
+              const waterUsage = used(row.waterOld, row.waterNew);
+              const rowError = rowErrors[row.roomId];
+              const blocked = row.saved || row.multipleAgreements || busy;
+              const statusClass = row.saved ? 'saved' : rowError ? 'error' : row.multipleAgreements ? 'check' : 'pending';
+              const statusText = row.saved ? 'Đã lưu' : rowError ? 'Có lỗi' : row.multipleAgreements ? 'Cần kiểm tra' : 'Chưa lưu';
+              return <tr key={row.roomId} className={`rd-row${row.saved ? ' saved' : ''}${rowError ? ' has-error' : ''}`}>
+                <td><div className="rd-room"><div className="rd-room-icon" aria-hidden="true">⌂</div>
+                  <div><div className="rd-house-name">{row.houseName}</div><div className="rd-room-name">{row.name}</div>
+                    {row.multipleAgreements && <p className="rd-row-warn">Có nhiều hợp đồng cùng tháng, không thể lưu tự động.</p>}
+                    {rowError && <p className="rd-row-error" role="alert">{rowError}</p>}
+                  </div></div></td>
+                {FIELDS.map((field) => {
+                  const oldValue = field.endsWith('Old');
+                  const isElectricity = field.startsWith('electricity');
+                  const delta = isElectricity ? electricityUsage : waterUsage;
+                  const negative = !oldValue && delta !== null && delta < 0;
+                  return <td key={field} className="num">
+                    <div className="rd-cell">
+                      {oldValue ? <output className="rd-meter-number" aria-label={`${row.houseName} ${row.name} ${field}`}>
+                        {row[field]}</output>
+                        : <input className={`rd-input${negative ? ' invalid' : ''}`}
+                            type="number" inputMode="numeric" min="0" step="1" placeholder="Nhập số"
+                            aria-label={`${row.houseName} ${row.name} ${field}`} aria-invalid={negative || undefined}
+                            value={row[field]} readOnly={row.saved} disabled={blocked && !row.saved}
+                            onChange={(e) => changeReading(row.roomId, field, e.target.value)}/>}
+                      <span className={`rd-use ${negative ? 'bad' : isElectricity ? 'elec' : 'water'}`} aria-live="polite">
+                        {!oldValue && delta !== null ? negative ? 'Thấp hơn số cũ' : `Dùng ${delta.toLocaleString('vi-VN')}` : '\u00a0'}
+                      </span>
+                    </div>
+                  </td>;
+                })}
+                <td><span className={`rd-pill ${statusClass}`}>{statusText}</span></td>
+              </tr>;
+            })}
+          </tbody>
+        </table></div>
+        <div className="rd-foot"><span className="rd-hint">
+          {editable.length ? <>Đã nhập đủ <strong>{filledCount}/{editable.length}</strong> phòng chưa lưu trong phạm vi lọc.</>
+            : rows.length ? 'Tất cả phòng đang hiển thị đã được xử lý.' : 'Chưa có phòng để nhập.'}
+        </span><button type="submit" className="rd-submit" disabled={busy || !editable.length}>
+          {saving ? 'Đang lưu...' : 'Lưu chỉ số hợp lệ'}
+        </button></div>
       </form>
-    </div>
+    </main>
   );
 }

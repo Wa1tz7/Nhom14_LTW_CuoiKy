@@ -1,3 +1,4 @@
+/* Trang nhập chỉ số điện nước (landlord) — dùng biến theme của dự án để hỗ trợ dark mode */
 .rd {
   --rd-surface: var(--theme-surface, #fff);
   --rd-bg-soft: var(--theme-hover, #f3f4f6);
@@ -20,6 +21,7 @@
   color: var(--rd-text);
 }
 
+/* ---------- Header ---------- */
 .rd-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
 .rd-title { margin: 0 0 4px; font-size: 26px; line-height: 1.2; letter-spacing: -.01em; }
 .rd-sub { margin: 0; color: var(--rd-muted); font-size: 14px; max-width: 560px; }
@@ -32,6 +34,7 @@
 .rd-month-btn:disabled { opacity: .4; cursor: not-allowed; }
 .rd-month:focus-within { border-color: var(--rd-primary); box-shadow: 0 0 0 3px rgba(37, 99, 235, .18); }
 
+/* ---------- Stats ---------- */
 .rd-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
 .rd-stat { background: var(--rd-surface); border: 1px solid var(--rd-border); border-radius: 12px; padding: 14px 16px; }
 .rd-stat-label { font-size: 13px; color: var(--rd-muted); }
@@ -42,12 +45,14 @@
 .rd-progress { height: 6px; border-radius: 999px; background: var(--rd-bg-soft); margin-top: 8px; overflow: hidden; }
 .rd-progress > span { display: block; height: 100%; background: var(--rd-ok); border-radius: inherit; transition: width .3s ease; }
 
+/* ---------- Alerts ---------- */
 .rd-alert { display: flex; gap: 10px; align-items: flex-start; padding: 11px 14px; border-radius: 10px; margin-bottom: 14px; font-size: 14px; border: 1px solid transparent; }
 .rd-alert svg { flex-shrink: 0; margin-top: 2px; }
 .rd-alert.error { background: var(--rd-err-soft); color: var(--rd-err); border-color: rgba(220, 38, 38, .25); }
 .rd-alert.info { background: var(--rd-ok-soft); color: var(--rd-ok); border-color: rgba(22, 163, 74, .25); }
 .rd-alert.warn { background: var(--rd-warn-soft); color: var(--rd-warn); border-color: rgba(245, 158, 11, .3); }
 
+/* ---------- Table card ---------- */
 .rd-card { background: var(--rd-surface); border: 1px solid var(--rd-border); border-radius: 14px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,.05); }
 .rd-scroll { overflow-x: auto; }
 .rd-table { width: 100%; border-collapse: separate; border-spacing: 0; min-width: 820px; }
@@ -76,6 +81,7 @@
 .rd-row-error svg { flex-shrink: 0; margin-top: 2px; }
 .rd-row-warn { margin: 6px 0 0; color: var(--rd-warn); font-size: 13px; }
 
+/* Inputs */
 .rd-old { display: block; font-variant-numeric: tabular-nums; color: var(--rd-muted); font-size: 15px; text-align: right; }
 .rd-cell { display: grid; gap: 4px; justify-items: end; }
 .rd-input { width: 108px; max-width: 100%; padding: 8px 10px; border: 1px solid var(--rd-border); border-radius: 8px; font: inherit; font-variant-numeric: tabular-nums; text-align: right; background: var(--rd-surface); color: var(--rd-text); transition: border-color .15s, box-shadow .15s; }
@@ -93,6 +99,7 @@
 .rd-use.water { color: var(--rd-water); }
 .rd-use.bad { color: var(--rd-err); }
 
+/* Pills */
 .rd-pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .rd-pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .rd-pill.saved { background: var(--rd-ok-soft); color: var(--rd-ok); }
@@ -100,12 +107,14 @@
 .rd-pill.check { background: var(--rd-warn-soft); color: var(--rd-warn); }
 .rd-pill.error { background: var(--rd-err-soft); color: var(--rd-err); }
 
+/* Empty / loading */
 .rd-empty { text-align: center; padding: 48px 16px !important; color: var(--rd-muted); }
 .rd-empty svg { display: block; margin: 0 auto 10px; opacity: .5; }
 .rd-empty strong { display: block; color: var(--rd-text); margin-bottom: 2px; }
 .rd-skel { height: 14px; border-radius: 6px; background: linear-gradient(90deg, var(--rd-bg-soft), var(--rd-border), var(--rd-bg-soft)); background-size: 200% 100%; animation: rd-shimmer 1.2s infinite; }
 @keyframes rd-shimmer { to { background-position: -200% 0; } }
 
+/* ---------- Footer bar ---------- */
 .rd-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-top: 1px solid var(--rd-border); background: var(--rd-bg-soft); }
 .rd-hint { font-size: 13px; color: var(--rd-muted); }
 .rd-hint strong { color: var(--rd-text); }
@@ -117,6 +126,7 @@
 .rd-spin { width: 14px; height: 14px; border: 2px solid rgba(255,255,255,.4); border-top-color: #fff; border-radius: 50%; animation: rd-rot .7s linear infinite; }
 @keyframes rd-rot { to { transform: rotate(360deg); } }
 
+/* ---------- Responsive ---------- */
 @media (max-width: 820px) {
   .rd-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -130,3 +140,16 @@
 @media (prefers-reduced-motion: reduce) {
   .rd-skel, .rd-spin, .rd-progress > span { animation: none; transition: none; }
 }
+/* Bổ sung: lọc nhà trọ + phân biệt các phòng trùng tên + căn đều ô công tơ */
+.rd-house-filter { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 18px; }
+.rd-house-filter label { font-size: 14px; font-weight: 650; color: var(--rd-text); }
+.rd-house-filter select { min-width: 230px; max-width: 100%; padding: 10px 12px; border-radius: 9px; border: 1px solid var(--rd-border); color: var(--rd-text); background: var(--rd-surface); font: inherit; }
+.rd-house-name { font-size: 12px; color: var(--rd-muted); margin-bottom: 3px; max-width: 190px; overflow-wrap: anywhere; }
+.rd-room-name { color: var(--rd-text); font-size: 15px; }
+.rd-cell { display: grid; grid-template-rows: 40px 18px; align-content: center; justify-items: end; gap: 4px; min-height: 62px; }
+.rd-input, .rd-meter-number { width: 112px; height: 40px; max-width: 100%; border: 1px solid var(--rd-border); border-radius: 8px; box-sizing: border-box; padding: 8px 10px; text-align: right; font: inherit; font-variant-numeric: tabular-nums; color: var(--rd-text); }
+.rd-meter-number { display: flex; align-items: center; justify-content: flex-end; background: var(--rd-bg-soft); }
+.rd-use { display: block; min-height: 18px; line-height: 18px; font-size: 11px; white-space: nowrap; }
+.rd-input[type="number"] { appearance: textfield; -moz-appearance: textfield; }
+.rd-input[type="number"]::-webkit-inner-spin-button, .rd-input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+@media (max-width: 560px) { .rd-house-filter { align-items: stretch; flex-direction: column; } .rd-house-filter select { width: 100%; } }
