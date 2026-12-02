@@ -1,11 +1,13 @@
 import React, { useState, useCallback } from 'react';
 import useFetch from '../../hooks/useFetch';
 import apiClient from '../../services/apiClient';
+import '../../assets/landlord-workflow.css';
+import '../../assets/landlord-workflow-A-fixes.css';
 
 const STATUS_META = {
-  new: { label: 'Mới (new)', badgeClass: 'badge-blue' },
-  in_progress: { label: 'Đang xử lý (in_progress)', badgeClass: 'badge-orange' },
-  completed: { label: 'Hoàn thành (completed)', badgeClass: 'badge-green' }
+  new: { label: 'Mới (new)', statusClass: 'lw-status--muted' },
+  in_progress: { label: 'Đang xử lý (in_progress)', statusClass: 'lw-status--danger' },
+  completed: { label: 'Hoàn thành (completed)', statusClass: 'lw-status--active' }
 };
 
 const NEXT_STATUS_MAP = {
@@ -56,133 +58,109 @@ const LandlordMaintenancePage = () => {
   };
 
   return (
-    <section>
-      <h2 className="page-title">Quản lý yêu cầu bảo trì</h2>
-      <p className="page-sub">
-        Tiếp nhận phản ánh sự cố từ người thuê, kiểm tra ảnh hiện trạng và cập nhật tiến độ xử lý.
-      </p>
-
-      <div
-        className="filter-bar"
-        style={{ gridTemplateColumns: 'minmax(220px, 320px) auto auto' }}
-      >
-        <div className="field">
-          <label htmlFor="landlord-status-filter">Lọc theo trạng thái</label>
-          <select
-            id="landlord-status-filter"
-            className="control"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            disabled={loading}
-          >
-            <option value="">Tất cả</option>
-            <option value="new">Mới (new)</option>
-            <option value="in_progress">Đang xử lý (in_progress)</option>
-            <option value="completed">Hoàn thành (completed)</option>
-          </select>
+    <main className="lw-page">
+      <header className="lw-page-header">
+        <div>
+          <span className="lw-eyebrow">VẬN HÀNH & SỰ CỐ</span>
+          <h1>Quản lý yêu cầu bảo trì</h1>
+          <p>Tiếp nhận phản ánh sự cố từ người thuê, kiểm tra ảnh hiện trạng và cập nhật tiến độ xử lý.</p>
         </div>
-
         <button
           type="button"
-          className="btn btn-outline"
-          onClick={() => setStatusFilter('')}
-          disabled={loading || !statusFilter}
+          className="lw-button lw-button--secondary"
+          onClick={refetch}
+          disabled={loading || Boolean(updatingId)}
         >
-          Xóa lọc
-        </button>
-
-        <button type="button" className="btn" onClick={refetch} disabled={loading}>
           Làm mới
         </button>
+      </header>
+
+      {actionError && <div className="lw-alert lw-alert--error" role="alert">{actionError}</div>}
+      {actionSuccess && <div className="lw-alert lw-alert--success" role="status">{actionSuccess}</div>}
+
+      <div className="lw-panel lw-panel--filter">
+        <div className="lw-filters">
+          <div className="lw-field">
+            <label htmlFor="landlord-status-filter">Lọc theo trạng thái</label>
+            <select
+              id="landlord-status-filter"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              disabled={loading}
+            >
+              <option value="">Tất cả</option>
+              <option value="new">Mới (new)</option>
+              <option value="in_progress">Đang xử lý (in_progress)</option>
+              <option value="completed">Hoàn thành (completed)</option>
+            </select>
+          </div>
+
+          <button
+            type="button"
+            className="lw-button lw-button--secondary"
+            onClick={() => setStatusFilter('')}
+            disabled={loading || !statusFilter}
+          >
+            Xóa lọc
+          </button>
+        </div>
       </div>
 
-      {actionError && <div className="error-box">{actionError}</div>}
-      {actionSuccess && <div className="success-box">{actionSuccess}</div>}
-
-      {loading && (
-        <div className="spinner-wrap">
-          <span className="spinner" />
-          <span>Đang tải danh sách yêu cầu bảo trì...</span>
-        </div>
-      )}
+      {loading && <div className="lw-panel">Đang tải danh sách yêu cầu bảo trì...</div>}
 
       {error && (
-        <div className="error-box">
-          <span>{error}</span>
-          <button type="button" className="btn btn-outline" onClick={refetch}>
+        <div className="lw-alert lw-alert--error" role="alert">
+          {error}{' '}
+          <button
+            type="button"
+            className="lw-button lw-button--secondary lw-button--small"
+            onClick={refetch}
+          >
             Thử lại
           </button>
         </div>
       )}
 
       {!loading && !error && requests.length === 0 && (
-        <div className="empty-state">Không có yêu cầu bảo trì nào.</div>
+        <div className="lw-panel lw-empty">Không có yêu cầu bảo trì nào.</div>
       )}
 
       {!loading && !error && requests.length > 0 && (
-        <div style={{ display: 'grid', gap: 14, maxWidth: 820 }}>
+        <div style={{ display: 'grid', gap: 16 }}>
           {requests.map((item) => {
             const nextAction = NEXT_STATUS_MAP[item.status];
             const isUpdating = updatingId === item._id;
             const statusInfo = STATUS_META[item.status] || {
               label: item.status,
-              badgeClass: 'badge-gray'
+              statusClass: 'lw-status--muted'
             };
 
             return (
-              <article
-                key={item._id}
-                style={{
-                  background: 'var(--theme-surface)',
-                  border: '1px solid var(--theme-border)',
-                  borderRadius: 10,
-                  padding: 18,
-                  display: 'grid',
-                  gap: 10
-                }}
-              >
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    gap: 8,
-                    flexWrap: 'wrap'
-                  }}
-                >
+              <article key={item._id} className="lw-panel">
+                <div className="lw-section-heading" style={{ marginBottom: 12 }}>
                   <div>
-                    <strong>Phòng: {item.room?.name || 'Đang cập nhật'}</strong>
-                    <span style={{ color: 'var(--theme-muted)', marginLeft: 10, fontSize: 14 }}>
+                    <h2>Phòng: {item.room?.name || 'Đang cập nhật'}</h2>
+                    <p>
                       Người gửi: {item.tenant?.name || item.tenant?.email || 'Người thuê'}
-                    </span>
+                      {item.createdAt
+                        ? ` · ${new Date(item.createdAt).toLocaleString('vi-VN')}`
+                        : ''}
+                    </p>
                   </div>
 
-                  <span className={`badge ${statusInfo.badgeClass}`}>
+                  <span className={`lw-status ${statusInfo.statusClass}`}>
                     {statusInfo.label}
                   </span>
                 </div>
 
-                <p style={{ margin: 0 }}>{item.description}</p>
-
-                {item.createdAt && (
-                  <div style={{ fontSize: 13, color: 'var(--theme-muted)' }}>
-                    Thời gian gửi: {new Date(item.createdAt).toLocaleString('vi-VN')}
-                  </div>
-                )}
+                <p style={{ margin: '0 0 14px', lineHeight: 1.6 }}>{item.description}</p>
 
                 {Array.isArray(item.imagePaths) && item.imagePaths.length > 0 && (
-                  <div>
-                    <div
-                      style={{
-                        fontSize: 13,
-                        fontWeight: 600,
-                        color: 'var(--theme-muted)',
-                        marginBottom: 6
-                      }}
-                    >
+                  <div style={{ marginBottom: 14 }}>
+                    <small className="lw-hint" style={{ marginBottom: 8 }}>
                       Ảnh đính kèm ({item.imagePaths.length}):
-                    </div>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                    </small>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
                       {item.imagePaths.map((imgPath, idx) => (
                         <img
                           key={`${item._id}-img-${idx}`}
@@ -192,8 +170,8 @@ const LandlordMaintenancePage = () => {
                             width: 120,
                             height: 120,
                             objectFit: 'cover',
-                            borderRadius: 8,
-                            border: '1px solid var(--theme-border)'
+                            borderRadius: 10,
+                            border: '1px solid var(--lw-border)'
                           }}
                         />
                       ))}
@@ -206,22 +184,21 @@ const LandlordMaintenancePage = () => {
                     display: 'flex',
                     justifyContent: 'flex-end',
                     alignItems: 'center',
-                    borderTop: '1px solid var(--theme-border)',
-                    paddingTop: 10,
-                    marginTop: 2
+                    borderTop: '1px solid var(--lw-border)',
+                    paddingTop: 12
                   }}
                 >
                   {nextAction ? (
                     <button
                       type="button"
-                      className="btn"
+                      className="lw-button lw-button--primary lw-button--small"
                       disabled={isUpdating}
                       onClick={() => handleUpdateStatus(item._id, nextAction.nextStatus)}
                     >
                       {isUpdating ? 'Đang cập nhật...' : nextAction.label}
                     </button>
                   ) : (
-                    <span className="badge badge-green">Đã hoàn tất xử lý</span>
+                    <span className="lw-status lw-status--active">Đã hoàn tất xử lý</span>
                   )}
                 </div>
               </article>
@@ -229,7 +206,7 @@ const LandlordMaintenancePage = () => {
           })}
         </div>
       )}
-    </section>
+    </main>
   );
 };
 
