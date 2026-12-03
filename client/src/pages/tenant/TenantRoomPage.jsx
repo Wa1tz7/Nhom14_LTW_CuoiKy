@@ -1,4 +1,5 @@
 import React, { useCallback } from 'react';
+import { Link } from 'react-router-dom';
 import useFetch from '../../hooks/useFetch';
 import apiClient from '../../services/apiClient';
 import '../../assets/tenant-portal.css';
@@ -18,18 +19,26 @@ const formatDate = (dateValue) => {
 };
 
 const TenantRoomPage = () => {
-  const fetchMyRoom = useCallback(async () => {
-    const res = await apiClient('/tenant/room');
-    return res?.data || null;
+  const fetchMyRoomAndAgreement = useCallback(async () => {
+    const [roomRes, agreementRes] = await Promise.all([
+      apiClient('/tenant/room'),
+      apiClient('/tenant/agreement')
+    ]);
+
+    return {
+      room: roomRes?.data || null,
+      agreement: agreementRes?.data || null
+    };
   }, []);
 
-  const { data, loading, error, refetch } = useFetch(fetchMyRoom, {
-    initialData: null
+  const { data, loading, error, refetch } = useFetch(fetchMyRoomAndAgreement, {
+    initialData: { room: null, agreement: null }
   });
 
   const room = data?.room || null;
-  const property = room?.property || data?.property || null;
+  const property = room?.property || null;
   const agreement = data?.agreement || null;
+  const listedPrice = room?.rent ?? room?.price;
 
   return (
     <section className="tp-page">
@@ -64,7 +73,14 @@ const TenantRoomPage = () => {
 
       {!loading && !error && !room && !agreement && (
         <div className="tp-card">
-          <p className="tp-empty">Bạn hiện chưa có phòng hoặc hợp đồng thuê đang hoạt động.</p>
+          <p className="tp-empty">
+            Bạn hiện không có phòng hoặc hợp đồng thuê đang hiệu lực (hợp đồng trước đó có thể đã kết thúc).
+          </p>
+          <div style={{ marginTop: '12px' }}>
+            <Link to="/tenant/bills" className="tp-btn tp-btn--secondary tp-btn--sm">
+              Xem lịch sử hóa đơn
+            </Link>
+          </div>
         </div>
       )}
 
@@ -100,7 +116,7 @@ const TenantRoomPage = () => {
                 <div className="tp-info-row">
                   <dt className="tp-info-label">Giá phòng niêm yết</dt>
                   <dd className="tp-info-value">
-                    {room.price !== undefined ? `${formatCurrency(room.price)}/tháng` : '—'}
+                    {listedPrice !== undefined ? `${formatCurrency(listedPrice)}/tháng` : '—'}
                   </dd>
                 </div>
                 <div className="tp-info-row">
