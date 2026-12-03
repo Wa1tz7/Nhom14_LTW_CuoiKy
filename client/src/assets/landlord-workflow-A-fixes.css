@@ -1,0 +1,30 @@
+.lw-inline-search { display: flex; gap: 8px; width: 100%; align-items: center; }
+.lw-inline-search input { flex: 1; }
+.lw-inline-search button { flex: 0 0 auto; }
+.lw-selected-tenant { min-height: 45px; display: flex; flex-direction: column; justify-content: center; gap: 3px; border-radius: 10px; padding: 9px 13px; color: var(--lw-text); background: var(--lw-blue-soft); border: 1px solid var(--lw-border); }
+.lw-selected-tenant strong { font-size: 14px; }
+.lw-selected-tenant span { font-size: 12px; overflow-wrap: anywhere; color: var(--lw-muted); }
+.lw-selected-tenant small { font-size: 11px; color: var(--lw-blue); }
+.lw-tenant-placeholder { min-height: 43px; display: flex; align-items: center; padding: 10px 12px; border: 1px dashed var(--lw-border); border-radius: 9px; color: var(--lw-muted); font-size: 13px; }
+.lw-hint { display: block; font-size: 12px; color: var(--lw-muted); line-height: 1.45; }
+.lw-subcell { display: block; margin-top: 5px; font-size: 12px; font-weight: 400; line-height: 1.4; color: var(--lw-muted); overflow-wrap: anywhere; }
+.lw-page .lw-panel { background: var(--lw-surface); color: var(--lw-text); }
+.lw-page .lw-table { color: var(--lw-text); }
+.lw-page .lw-table td { color: var(--lw-text); }
+.lw-page .lw-table th { background: var(--lw-bg); color: var(--lw-muted); }
+.lw-page .lw-filters .lw-field { min-width: 180px; }
+.lw-page .lw-filters .lw-field--wide { flex: 2 1 330px; }
+.lw-page .lw-pagination { flex-wrap: wrap; }
+@media (max-width: 560px) {
+  .lw-inline-search { flex-direction: column; align-items: stretch; }
+  .lw-inline-search button { width: 100%; }
+}
+
+[data-theme="dark"] .lw-page input:not([type="checkbox"]),
+[data-theme="dark"] .lw-page select,
+[data-theme="dark"] .lw-page textarea { background: var(--lw-input); color: var(--lw-text); color-scheme: dark; }
+[data-theme="dark"] .lw-page .lw-status--active { background: #14532d; color: #bbf7d0; }
+[data-theme="dark"] .lw-page .lw-status--danger { background: #7f1d1d; color: #fecaca; }
+[data-theme="dark"] .lw-page .lw-alert--success { background: #123c2a; border-color: #166534; color: #bbf7d0; }
+[data-theme="dark"] .lw-page .lw-alert--error { background: #4c1d25; border-color: #991b1b; color: #fecaca; }
+[data-theme="dark"] .lw-page .lw-button--danger { background: #4c1d25; color: #fecaca; border-color: #991b1b; }

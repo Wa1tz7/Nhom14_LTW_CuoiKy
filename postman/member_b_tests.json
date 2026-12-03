@@ -1,0 +1,591 @@
+{
+	"info": {
+		"_postman_id": "member-b-api-tests",
+		"name": "Member B - Auth, Users, Properties, Rooms Test Collection",
+		"description": "Bo suu tap kiem thu API day du cho cac chuc nang cua Thanh vien B: Auth, User Search, Properties CRUD, Rooms CRUD va ma tran phan quyen (401, 403, 400, 404, 409).",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "1. Authentication & Users",
+			"item": [
+				{
+					"name": "1.1 Đăng ký tài khoản Tenant mới (201 Created)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"Nguyen Van Tenant\",\n  \"email\": \"tenant1@example.com\",\n  \"password\": \"password123\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/auth/register",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "auth", "register"]
+						}
+					}
+				},
+				{
+					"name": "1.2 Đăng ký trùng email (409 Conflict)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"Nguyen Van Trung\",\n  \"email\": \"tenant1@example.com\",\n  \"password\": \"password123\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/auth/register",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "auth", "register"]
+						}
+					}
+				},
+				{
+					"name": "1.3 Đăng ký thiếu trường bắt buộc (400 Bad Request)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"thiethoten@example.com\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/auth/register",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "auth", "register"]
+						}
+					}
+				},
+				{
+					"name": "1.4 Đăng nhập Landlord (200 OK & Lấy Token)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"var jsonData = pm.response.json();",
+									"if (jsonData && jsonData.data && jsonData.data.token) {",
+									"    pm.environment.set(\"landlordToken\", jsonData.data.token);",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"landlord1@example.com\",\n  \"password\": \"password123\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/auth/login",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "auth", "login"]
+						}
+					}
+				},
+				{
+					"name": "1.5 Đăng nhập sai mật khẩu (401 Unauthorized)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"landlord1@example.com\",\n  \"password\": \"saimatkhau\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/auth/login",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "auth", "login"]
+						}
+					}
+				},
+				{
+					"name": "1.6 Lấy thông tin tài khoản hiện tại qua token (200 OK)",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{landlordToken}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/auth/me",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "auth", "me"]
+						}
+					}
+				},
+				{
+					"name": "1.7 Gọi API khi không gửi token (401 Unauthorized)",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/auth/me",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "auth", "me"]
+						}
+					}
+				},
+				{
+					"name": "1.8 Chủ trọ tìm kiếm Tenant theo email (200 OK)",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{landlordToken}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/users/tenants/search?email=tenant1",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "users", "tenants", "search"],
+							"query": [
+								{
+									"key": "email",
+									"value": "tenant1"
+								}
+							]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "2. Properties Management",
+			"item": [
+				{
+					"name": "2.1 Lấy danh sách nhà trọ của chủ trọ (200 OK)",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{landlordToken}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/properties",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "properties"]
+						}
+					}
+				},
+				{
+					"name": "2.2 Thêm nhà trọ mới (201 Created)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"var jsonData = pm.response.json();",
+									"if (jsonData && jsonData.data && jsonData.data._id) {",
+									"    pm.environment.set(\"propertyId\", jsonData.data._id);",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{landlordToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"Nha Tro Binh An\",\n  \"address\": \"123 Nguyen Huu Tho, Quan 7, TP.HCM\",\n  \"electricityRate\": 3500,\n  \"waterRate\": 20000,\n  \"serviceFee\": 150000\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/properties",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "properties"]
+						}
+					}
+				},
+				{
+					"name": "2.3 Thêm nhà trọ đơn giá âm (400 Bad Request)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{landlordToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"Nha Tro Gia Am\",\n  \"address\": \"456 Le Van Luong\",\n  \"electricityRate\": -100,\n  \"waterRate\": 20000,\n  \"serviceFee\": 100000\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/properties",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "properties"]
+						}
+					}
+				},
+				{
+					"name": "2.4 Xem chi tiết 1 nhà trọ (200 OK)",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{landlordToken}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/properties/{{propertyId}}",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "properties", "{{propertyId}}"]
+						}
+					}
+				},
+				{
+					"name": "2.5 Cập nhật thông tin/đơn giá nhà trọ (200 OK)",
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{landlordToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"electricityRate\": 3800,\n  \"serviceFee\": 160000\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/properties/{{propertyId}}",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "properties", "{{propertyId}}"]
+						}
+					}
+				},
+				{
+					"name": "2.6 Xóa nhà trọ (200 OK)",
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{landlordToken}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/properties/{{propertyId}}",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "properties", "{{propertyId}}"]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "3. Rooms Management",
+			"item": [
+				{
+					"name": "3.1 Lấy danh sách phòng có lọc & phân trang (200 OK)",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{landlordToken}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/rooms?page=1&limit=10&status=vacant",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "rooms"],
+							"query": [
+								{
+									"key": "page",
+									"value": "1"
+								},
+								{
+									"key": "limit",
+									"value": "10"
+								},
+								{
+									"key": "status",
+									"value": "vacant"
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "3.2 Tạo phòng mới vào nhà trọ (201 Created)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"var jsonData = pm.response.json();",
+									"if (jsonData && jsonData.data && jsonData.data._id) {",
+									"    pm.environment.set(\"roomId\", jsonData.data._id);",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{landlordToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"P101\",\n  \"property\": \"{{propertyId}}\",\n  \"rent\": 3500000,\n  \"area\": 25,\n  \"status\": \"vacant\",\n  \"description\": \"Phong co ban cong thoang mat\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/rooms",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "rooms"]
+						}
+					}
+				},
+				{
+					"name": "3.3 Tạo phòng trùng tên trong cùng 1 nhà (409 Conflict)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{landlordToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"P101\",\n  \"property\": \"{{propertyId}}\",\n  \"rent\": 3600000,\n  \"area\": 25\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/rooms",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "rooms"]
+						}
+					}
+				},
+				{
+					"name": "3.4 Xem chi tiết phòng với ID sai định dạng (400 Bad Request)",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{landlordToken}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/rooms/invalid-id-format",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "rooms", "invalid-id-format"]
+						}
+					}
+				},
+				{
+					"name": "3.5 Xem chi tiết phòng không tồn tại (404 Not Found)",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{landlordToken}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/rooms/507f1f77bcf86cd799439011",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "rooms", "507f1f77bcf86cd799439011"]
+						}
+					}
+				},
+				{
+					"name": "3.6 Cập nhật thông tin phòng & đổi trạng thái (200 OK)",
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{landlordToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"rent\": 3800000,\n  \"status\": \"under_repair\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/rooms/{{roomId}}",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "rooms", "{{roomId}}"]
+						}
+					}
+				},
+				{
+					"name": "3.7 Xóa phòng khi chưa có hợp đồng (200 OK)",
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{landlordToken}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/rooms/{{roomId}}",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "rooms", "{{roomId}}"]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "4. Permission Matrix (403 Forbidden Tests)",
+			"item": [
+				{
+					"name": "4.1 Tenant cố tình gọi API tạo nhà trọ (403 Forbidden)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{tenantToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"Nha Tro Trai Quyen\",\n  \"address\": \"Sai Gon\",\n  \"electricityRate\": 3000,\n  \"waterRate\": 15000,\n  \"serviceFee\": 100000\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/properties",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "properties"]
+						}
+					}
+				},
+				{
+					"name": "4.2 Tenant cố tình gọi API tìm kiếm người thuê (403 Forbidden)",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{tenantToken}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/users/tenants/search?email=test",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "users", "tenants", "search"],
+							"query": [
+								{
+									"key": "email",
+									"value": "test"
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "4.3 Landlord A sửa nhà của Landlord B (403 Forbidden)",
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{landlordAToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"Sua Trom Ten Nha\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/properties/{{propertyOfLandlordB}}",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "properties", "{{propertyOfLandlordB}}"]
+						}
+					}
+				}
+			]
+		}
+	],
+	"variable": [
+		{
+			"key": "baseUrl",
+			"value": "http://localhost:5000"
+		}
+	]
+}
