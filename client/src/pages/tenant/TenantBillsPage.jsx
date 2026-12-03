@@ -1,6 +1,7 @@
 import React, { useState, useCallback } from 'react';
 import useFetch from '../../hooks/useFetch';
 import apiClient from '../../services/apiClient';
+import { exportBillPdf } from '../../utils/exportBillPdf';
 import '../../assets/tenant-portal.css';
 
 const formatCurrency = (amount) => {
@@ -8,6 +9,35 @@ const formatCurrency = (amount) => {
     return '—';
   }
   return `${Number(amount).toLocaleString('vi-VN')} đ`;
+};
+
+const normalizeBillForPdf = (bill, detail = null) => {
+  const src = detail || bill || {};
+  const electricity = src.electricity || {};
+  const water = src.water || {};
+
+  return {
+    ...bill,
+    ...src,
+    room: src.room || bill?.room,
+    rentAmount: src.rentAmount ?? bill?.rentAmount ?? 0,
+    serviceAmount: src.serviceAmount ?? src.serviceFee ?? bill?.serviceFee ?? 0,
+    totalAmount: src.totalAmount ?? bill?.totalAmount ?? 0,
+    electricity: {
+      old: electricity.old ?? src.electricityOld ?? '-',
+      new: electricity.new ?? src.electricityNew ?? '-',
+      usage: electricity.usage ?? src.electricityKwh ?? 0,
+      rate: electricity.rate ?? src.electricityRate ?? 0,
+      amount: electricity.amount ?? src.electricityAmount ?? 0
+    },
+    water: {
+      old: water.old ?? src.waterOld ?? '-',
+      new: water.new ?? src.waterNew ?? '-',
+      usage: water.usage ?? src.waterM3 ?? 0,
+      rate: water.rate ?? src.waterRate ?? 0,
+      amount: water.amount ?? src.waterAmount ?? 0
+    }
+  };
 };
 
 const TenantBillsPage = () => {
@@ -53,37 +83,25 @@ const TenantBillsPage = () => {
   };
 
   const handleExportPdf = async (bill) => {
+    if (!bill?._id) return;
     setPdfError('');
     setPdfLoadingId(bill._id);
     try {
-      const token = localStorage.getItem('token');
-      const response = await fetch(`/api/tenant/bills/${bill._id}/pdf`, {
-        method: 'GET',
-        headers: token ? { Authorization: `Bearer ${token}` } : {}
-      });
+      let detailData = selectedBill?._id === bill._id ? selectedBill : null;
 
-      if (!response.ok) {
-        let errMessage = 'Không thể xuất PDF hóa đơn.';
+      if (!detailData) {
         try {
-          const errJson = await response.json();
-          if (errJson?.message) errMessage = errJson.message;
+          const res = await apiClient(`/tenant/bills/${bill._id}`);
+          detailData = res?.data || null;
         } catch (_) {
-          // Bỏ qua lỗi parse JSON
+          // Nếu API chi tiết không trả thêm dữ liệu thì vẫn xuất từ object bill hiện có
         }
-        throw new Error(errMessage);
       }
 
-      const blob = await response.blob();
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `hoa-don-${bill.month || bill._id}.pdf`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.URL.revokeObjectURL(url);
+      const pdfPayload = normalizeBillForPdf(bill, detailData);
+      exportBillPdf(pdfPayload);
     } catch (err) {
-      setPdfError(err?.message || 'Lỗi khi tải file PDF.');
+      setPdfError(err?.message || 'Không thể xuất PDF hóa đơn.');
     } finally {
       setPdfLoadingId(null);
     }
