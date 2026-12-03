@@ -1,0 +1,333 @@
+.tp-page {
+  --tp-bg: #f4f6fb;
+  --tp-surface: #ffffff;
+  --tp-surface-alt: #f8fafc;
+  --tp-text: #0f172a;
+  --tp-muted: #64748b;
+  --tp-border: #e2e8f0;
+  --tp-input-bg: #ffffff;
+  --tp-primary: #2563eb;
+  --tp-primary-hover: #1d4ed8;
+  --tp-primary-soft: rgba(37, 99, 235, 0.1);
+  --tp-success-bg: #dcfce7;
+  --tp-success-text: #166534;
+  --tp-danger-bg: #fee2e2;
+  --tp-danger-text: #991b1b;
+  --tp-warn-bg: #fef3c7;
+  --tp-warn-text: #92400e;
+  --tp-radius: 14px;
+  --tp-radius-sm: 9px;
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 24px 20px 44px;
+  color: var(--tp-text);
+}
+
+[data-theme="dark"] .tp-page {
+  --tp-bg: #0b1120;
+  --tp-surface: #111827;
+  --tp-surface-alt: #1e293b;
+  --tp-text: #f1f5f9;
+  --tp-muted: #94a3b8;
+  --tp-border: #273549;
+  --tp-input-bg: #0f172a;
+  --tp-primary: #3b82f6;
+  --tp-primary-hover: #2563eb;
+  --tp-primary-soft: rgba(59, 130, 246, 0.16);
+  --tp-success-bg: #14532d;
+  --tp-success-text: #bbf7d0;
+  --tp-danger-bg: #7f1d1d;
+  --tp-danger-text: #fecaca;
+  --tp-warn-bg: #78350f;
+  --tp-warn-text: #fde68a;
+}
+
+.tp-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.tp-eyebrow {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--tp-primary);
+  margin-bottom: 4px;
+}
+
+.tp-title {
+  margin: 0;
+  font-size: 26px;
+  line-height: 1.25;
+  color: var(--tp-text);
+}
+
+.tp-subtitle {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--tp-muted);
+}
+
+.tp-card {
+  background: var(--tp-surface);
+  border: 1px solid var(--tp-border);
+  border-radius: var(--tp-radius);
+  padding: 20px 22px;
+  margin-bottom: 18px;
+}
+
+.tp-card-title {
+  margin: 0 0 14px;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--tp-text);
+}
+
+.tp-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+@media (max-width: 768px) {
+  .tp-grid-2 {
+    grid-template-columns: 1fr;
+  }
+}
+
+.tp-info-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+
+.tp-info-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--tp-border);
+  font-size: 14px;
+}
+
+.tp-info-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.tp-info-label {
+  color: var(--tp-muted);
+  flex-shrink: 0;
+}
+
+.tp-info-value {
+  color: var(--tp-text);
+  font-weight: 600;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.tp-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.tp-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 170px;
+  flex: 1 1 190px;
+}
+
+.tp-field label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--tp-text);
+}
+
+.tp-field input,
+.tp-field select,
+.tp-field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 12px;
+  border-radius: var(--tp-radius-sm);
+  border: 1px solid var(--tp-border);
+  background: var(--tp-input-bg);
+  color: var(--tp-text);
+  font-size: 14px;
+  font-family: inherit;
+}
+
+.tp-field textarea {
+  min-height: 96px;
+  resize: vertical;
+}
+
+.tp-field input:focus,
+.tp-field select:focus,
+.tp-field textarea:focus {
+  outline: 2px solid var(--tp-primary-soft);
+  border-color: var(--tp-primary);
+}
+
+.tp-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 14px;
+  border-radius: var(--tp-radius-sm);
+  border: 1px solid transparent;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, opacity 0.15s ease;
+}
+
+.tp-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.tp-btn--primary {
+  background: var(--tp-primary);
+  color: #ffffff;
+}
+
+.tp-btn--primary:hover:not(:disabled) {
+  background: var(--tp-primary-hover);
+}
+
+.tp-btn--secondary {
+  background: var(--tp-surface-alt);
+  color: var(--tp-text);
+  border-color: var(--tp-border);
+}
+
+.tp-btn--secondary:hover:not(:disabled) {
+  background: var(--tp-primary-soft);
+}
+
+.tp-btn--sm {
+  padding: 6px 11px;
+  font-size: 12px;
+}
+
+.tp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tp-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.tp-badge--paid {
+  background: var(--tp-success-bg);
+  color: var(--tp-success-text);
+}
+
+.tp-badge--unpaid {
+  background: var(--tp-danger-bg);
+  color: var(--tp-danger-text);
+}
+
+.tp-badge--muted {
+  background: var(--tp-surface-alt);
+  color: var(--tp-muted);
+  border: 1px solid var(--tp-border);
+}
+
+.tp-badge--warn {
+  background: var(--tp-warn-bg);
+  color: var(--tp-warn-text);
+}
+
+.tp-bill-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.tp-bill-item {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: var(--tp-radius-sm);
+  border: 1px solid var(--tp-border);
+  background: var(--tp-surface-alt);
+}
+
+.tp-bill-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  font-size: 14px;
+}
+
+.tp-detail-box {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--tp-border);
+}
+
+.tp-alert {
+  padding: 12px 14px;
+  border-radius: var(--tp-radius-sm);
+  margin-bottom: 14px;
+  font-size: 14px;
+}
+
+.tp-alert--error {
+  background: var(--tp-danger-bg);
+  color: var(--tp-danger-text);
+}
+
+.tp-alert--success {
+  background: var(--tp-success-bg);
+  color: var(--tp-success-text);
+}
+
+.tp-empty {
+  color: var(--tp-muted);
+  font-size: 14px;
+  margin: 0;
+}
+
+.tp-thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.tp-thumb {
+  width: 96px;
+  height: 96px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid var(--tp-border);
+}

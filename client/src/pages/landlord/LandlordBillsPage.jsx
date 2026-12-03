@@ -1,238 +1,380 @@
-import { useEffect, useMemo, useState } from 'react';
-import apiClient from '../../services/apiClient';
-import {
-  agreementCoversMonth, currentLocalMonth, formatVnd, getAllLandlordPages,
-  idOf, propertyIdOfRoom, propertyNameOfRoom, validMonth
-} from '../../utils/landlordRoomUtils';
 import '../../assets/landlord-workflow.css';
-import '../../assets/landlord-workflow-A-fixes.css';
+import React, { useState, useCallback, useEffect } from 'react';
+import apiClient from '../../services/apiClient';
 
-export default function LandlordBillsPage() {
+const MONTH_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+const formatCurrency = (amount) => {
+  if (typeof amount !== 'number' || Number.isNaN(amount)) return '0 đ';
+  return `${amount.toLocaleString('vi-VN')} đ`;
+};
+
+const LandlordBillsPage = () => {
   const [monthInput, setMonthInput] = useState('');
   const [appliedMonth, setAppliedMonth] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [page, setPage] = useState(1);
-  const [refreshKey, refresh] = useState(0);
+  const limit = 10;
+
   const [bills, setBills] = useState([]);
-  const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [actionError, setActionError] = useState('');
-  const [success, setSuccess] = useState('');
+  const [refreshTick, setRefreshTick] = useState(0);
+
   const [filterError, setFilterError] = useState('');
-  const [payingId, setPayingId] = useState('');
-
-  const [rooms, setRooms] = useState([]);
+  const [actionError, setActionError] = useState('');
+  const [actionSuccess, setActionSuccess] = useState('');
+  const [payingId, setPayingId] = useState(null);
   const [agreements, setAgreements] = useState([]);
-  const [metaLoading, setMetaLoading] = useState(true);
-  const [metaError, setMetaError] = useState('');
-  const [generateMonth, setGenerateMonth] = useState(currentLocalMonth);
-  const [generateHouseId, setGenerateHouseId] = useState('');
   const [agreementId, setAgreementId] = useState('');
+  const [generateMonth, setGenerateMonth] = useState(() => new Date().toISOString().slice(0, 7));
   const [generating, setGenerating] = useState(false);
+  const [agreementError, setAgreementError] = useState('');
 
   useEffect(() => {
     let cancelled = false;
-    const loadMeta = async () => {
-      setMetaLoading(true); setMetaError('');
+    const loadAgreements = async () => {
       try {
-        const [allRooms, allAgreements] = await Promise.all([
-          getAllLandlordPages(apiClient, '/rooms'),
-          getAllLandlordPages(apiClient, '/agreements')
-        ]);
-        if (!cancelled) { setRooms(allRooms); setAgreements(allAgreements); }
-      } catch (caught) {
-        if (!cancelled) setMetaError(caught?.message || 'Không tải được danh sách phòng/hợp đồng.');
-      } finally { if (!cancelled) setMetaLoading(false); }
+        const items = [];
+        for (let nextPage = 1; nextPage <= 200; nextPage += 1) {
+          const result = await apiClient(`/agreements?page=${nextPage}&limit=100`);
+          if (!Array.isArray(result?.data)) throw new Error('Danh sách hợp đồng không hợp lệ');
+          items.push(...result.data);
+          if (nextPage >= Number(result.totalPages || 1)) break;
+        }
+        if (!cancelled) setAgreements(items);
+      } catch (e) {
+        if (!cancelled) setAgreementError(e.message || 'Không tải được hợp đồng');
+      }
     };
-    loadMeta();
+    loadAgreements();
     return () => { cancelled = true; };
-  }, [refreshKey]);
+  }, []);
 
-  // Không dùng useFetch cũ ở đây: hook đó không tự fetch khi page/bộ lọc đổi.
-  useEffect(() => {
-    let cancelled = false;
-    const loadBills = async () => {
-      setLoading(true); setError('');
-      const params = new URLSearchParams({ page: String(page), limit: '10' });
+  const loadBills = useCallback(async (signal) => {
+    setLoading(true);
+    setError('');
+    try {
+      const params = new URLSearchParams();
+      params.set('page', String(page));
+      params.set('limit', String(limit));
       if (appliedMonth) params.set('month', appliedMonth);
       if (statusFilter) params.set('status', statusFilter);
-      try {
-        const response = await apiClient(`/bills?${params.toString()}`);
-        if (cancelled) return;
-        setBills(Array.isArray(response?.data) ? response.data : []);
-        const count = Number(response?.total || 0);
-        setTotal(count);
-        const pages = Math.max(1, Number(response?.totalPages) || Math.ceil(count / 10) || 1);
-        setTotalPages(pages);
-        if (page > pages) setPage(pages);
-      } catch (caught) {
-        if (!cancelled) setError(caught?.message || 'Không tải được hóa đơn.');
-      } finally { if (!cancelled) setLoading(false); }
-    };
-    loadBills();
-    return () => { cancelled = true; };
-  }, [page, appliedMonth, statusFilter, refreshKey]);
 
-  const roomLookup = useMemo(() => new Map(rooms.map((room) => [idOf(room), room])), [rooms]);
-  const houseOptions = useMemo(() => {
-    const seen = new Map();
-    for (const room of rooms) {
-      const id = propertyIdOfRoom(room);
-      if (id && !seen.has(id)) seen.set(id, propertyNameOfRoom(room) || `Nhà #${id.slice(-6)}`);
+      const res = await apiClient(`/bills?${params.toString()}`, {
+        cache: 'no-store'
+      });
+
+      if (signal?.cancelled) return;
+
+      const rawItems = Array.isArray(res?.data) ? res.data : [];
+      const filteredItems = rawItems.filter((bill) => {
+        const matchMonth = !appliedMonth || String(bill?.month || '').trim() === appliedMonth;
+        const matchStatus = !statusFilter || String(bill?.status || '').trim() === statusFilter;
+        return matchMonth && matchStatus;
+      });
+
+      const isFiltered = Boolean(appliedMonth || statusFilter);
+      const pages = isFiltered
+        ? Math.max(1, Math.ceil(filteredItems.length / limit))
+        : Math.max(1, Number(res?.totalPages ?? 1));
+
+      setBills(filteredItems);
+      setTotalPages(pages);
+    } catch (err) {
+      if (!signal?.cancelled) {
+        setError(err?.message || 'Không tải được danh sách hóa đơn.');
+        setBills([]);
+        setTotalPages(1);
+      }
+    } finally {
+      if (!signal?.cancelled) {
+        setLoading(false);
+      }
     }
-    return [...seen].sort((a, b) => a[1].localeCompare(b[1], 'vi'));
-  }, [rooms]);
-  const eligibleAgreements = useMemo(() => agreements.filter((agreement) => {
-    const room = roomLookup.get(idOf(agreement.room));
-    return room && (!generateHouseId || propertyIdOfRoom(room) === generateHouseId)
-      && agreementCoversMonth(agreement, generateMonth);
-  }), [agreements, roomLookup, generateHouseId, generateMonth]);
+  }, [page, limit, appliedMonth, statusFilter, refreshTick]);
 
-  const applyFilters = (event) => {
-    event.preventDefault(); setActionError(''); setSuccess('');
+  useEffect(() => {
+    const state = { cancelled: false };
+    loadBills(state);
+    return () => { state.cancelled = true; };
+  }, [loadBills]);
+
+  const handleFilterSubmit = (e) => {
+    e.preventDefault();
+    setActionError('');
+    setActionSuccess('');
+
     const trimmed = monthInput.trim();
-    if (trimmed && !validMonth(trimmed)) { setFilterError('Tháng phải có dạng YYYY-MM.'); return; }
-    setFilterError(''); setPage(1); setAppliedMonth(trimmed);
-    // Khi lọc giống hiện tại, người dùng vẫn được quyền cập nhật thủ công.
-    refresh((old) => old + 1);
-  };
-  const resetFilters = () => {
-    setMonthInput(''); setAppliedMonth(''); setStatusFilter(''); setPage(1);
-    setFilterError(''); setActionError(''); setSuccess(''); refresh((old) => old + 1);
-  };
-
-  const markPaid = async (bill) => {
-    if (!bill?._id || payingId) return;
-    const room = roomLookup.get(idOf(bill.room));
-    const label = `${propertyNameOfRoom(room) || 'Nhà trọ'} / ${bill.room?.name || room?.name || 'Phòng'} / ${bill.month}`;
-    if (!window.confirm(`Xác nhận đã nhận tiền của ${label}?`)) return;
-    setPayingId(idOf(bill)); setActionError(''); setSuccess('');
-    try {
-      await apiClient(`/bills/${idOf(bill)}/pay`, { method: 'PATCH' });
-      setSuccess(`Đã xác nhận thanh toán: ${label}.`);
-      refresh((old) => old + 1);
-    } catch (caught) { setActionError(caught?.message || 'Không cập nhật được thanh toán.'); }
-    finally { setPayingId(''); }
-  };
-
-  const generateBill = async (event) => {
-    event.preventDefault(); setActionError(''); setSuccess('');
-    const agreement = eligibleAgreements.find((item) => idOf(item) === agreementId);
-    if (!agreement || !validMonth(generateMonth)) {
-      setActionError('Chọn nhà trọ, hợp đồng hợp lệ và tháng hóa đơn.'); return;
+    if (trimmed && !MONTH_REGEX.test(trimmed)) {
+      setFilterError('Tháng phải theo định dạng YYYY-MM (ví dụ: 2026-11).');
+      return;
     }
-    const room = roomLookup.get(idOf(agreement.room));
-    const label = `${propertyNameOfRoom(room)} / ${room?.name} / ${generateMonth}`;
-    if (!window.confirm(`Phát hành hóa đơn cho ${label}? Phải có chỉ số điện nước đã lưu trong tháng này.`)) return;
+
+    setFilterError('');
+    setPage(1);
+    setAppliedMonth(trimmed);
+    setRefreshTick((t) => t + 1);
+  };
+
+  const handleResetFilter = () => {
+    setMonthInput('');
+    setAppliedMonth('');
+    setStatusFilter('');
+    setFilterError('');
+    setActionError('');
+    setActionSuccess('');
+    setPage(1);
+    setRefreshTick((t) => t + 1);
+  };
+
+  const handleMarkPaid = async (billId) => {
+    if (!billId || payingId) return;
+
+    setActionError('');
+    setActionSuccess('');
+    setPayingId(billId);
+
+    try {
+      await apiClient(`/bills/${billId}/pay`, {
+        method: 'PATCH'
+      });
+      setActionSuccess('Đã đánh dấu hóa đơn là đã thanh toán.');
+      setRefreshTick((t) => t + 1);
+    } catch (err) {
+      setActionError(err?.message || 'Không thể cập nhật trạng thái thanh toán.');
+    } finally {
+      setPayingId(null);
+    }
+  };
+
+  const handleGenerateBill = async (event) => {
+    event.preventDefault();
+    setActionError('');
+    setActionSuccess('');
+    if (!agreementId || !MONTH_REGEX.test(generateMonth)) {
+      setActionError('Hãy chọn hợp đồng và tháng hóa đơn hợp lệ.');
+      return;
+    }
     setGenerating(true);
     try {
       await apiClient('/bills/generate', {
-        method: 'POST', body: JSON.stringify({ agreementId: idOf(agreement), month: generateMonth })
+        method: 'POST',
+        body: JSON.stringify({ agreementId, month: generateMonth })
       });
-      setSuccess(`Đã phát hành hóa đơn: ${label}.`);
-      setPage(1); setStatusFilter(''); setMonthInput(generateMonth); setAppliedMonth(generateMonth);
-      refresh((old) => old + 1);
-    } catch (caught) {
-      setActionError(caught?.message || 'Không phát hành được hóa đơn. Hãy kiểm tra chỉ số cùng tháng và hóa đơn trùng.');
-    } finally { setGenerating(false); }
+      setActionSuccess('Đã phát hành hóa đơn cho tháng ' + generateMonth);
+      setPage(1);
+      setMonthInput(generateMonth);
+      setAppliedMonth(generateMonth);
+      setRefreshTick((t) => t + 1);
+    } catch (e) {
+      setActionError(e.message || 'Không thể phát hành hóa đơn. Hãy kiểm tra chỉ số điện nước kỳ này.');
+    } finally {
+      setGenerating(false);
+    }
   };
 
   return (
-    <main className="lw-page">
-      <header className="lw-page-header"><div><span className="lw-eyebrow">DOANH THU & THANH TOÁN</span>
-        <h1>Quản lý hóa đơn</h1><p>Phát hành sau khi lưu chỉ số điện nước, lọc công nợ và xác nhận đã thu.</p></div>
-        <button type="button" className="lw-button lw-button--secondary" disabled={loading || generating}
-          onClick={() => refresh((old) => old + 1)}>Làm mới</button>
+    <section className="lw-page">
+      <header className="lw-page-header">
+        <div>
+          <span className="lw-eyebrow">DOANH THU & THANH TOÁN</span>
+          <h1>Quản lý hóa đơn</h1>
+          <p>Lọc hóa đơn theo tháng, theo dõi công nợ và xác nhận thanh toán.</p>
+        </div>
       </header>
-      {actionError && <div className="lw-alert lw-alert--error" role="alert">{actionError}</div>}
-      {success && <div className="lw-alert lw-alert--success" role="status">{success}</div>}
-      <section className="lw-panel">
-        <div className="lw-section-heading"><div><h2>Phát hành hóa đơn</h2>
-          <p>Tháng phải nằm trong thời gian hợp đồng, phòng phải có chỉ số điện nước đã lưu.</p></div></div>
-        {metaError && <div className="lw-alert lw-alert--error" role="alert">{metaError}</div>}
-        <form className="lw-filters" onSubmit={generateBill}>
-          <div className="lw-field">
-            <label htmlFor="bill-house">Nhà trọ</label>
-            <select id="bill-house" value={generateHouseId} disabled={metaLoading || generating}
-              onChange={(e) => { setGenerateHouseId(e.target.value); setAgreementId(''); }}>
-              <option value="">Tất cả nhà trọ</option>
-              {houseOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-            </select>
-          </div>
-          <div className="lw-field">
-            <label htmlFor="bill-generate-month">Tháng phát hành</label>
-            <input id="bill-generate-month" type="month" value={generateMonth} required disabled={generating}
-              onChange={(e) => { setGenerateMonth(e.target.value); setAgreementId(''); }}/>
-          </div>
-          <div className="lw-field lw-field--wide">
-            <label htmlFor="bill-generate-agreement">Hợp đồng (nhà trọ / phòng / người thuê)</label>
-            <select id="bill-generate-agreement" value={agreementId} required disabled={metaLoading || generating}
-              onChange={(e) => setAgreementId(e.target.value)}>
-              <option value="">-- Chọn hợp đồng phù hợp --</option>
-              {eligibleAgreements.map((agreement) => {
-                const room = roomLookup.get(idOf(agreement.room));
-                return <option key={idOf(agreement)} value={idOf(agreement)}>
-                  {propertyNameOfRoom(room)} / {room?.name} / {agreement.tenant?.name || agreement.tenant?.email || 'Tenant'}
-                </option>;
-              })}
-            </select>
-            {!metaLoading && !eligibleAgreements.length && <small className="lw-hint">Không có hợp đồng thuộc tháng/nhà trọ đang chọn.</small>}
-          </div>
-          <button type="submit" className="lw-button lw-button--primary" disabled={!agreementId || metaLoading || generating}>
-            {generating ? 'Đang phát hành...' : 'Phát hành hóa đơn'}
-          </button>
-        </form>
-      </section>
-      <form className="lw-panel lw-filters" onSubmit={applyFilters}>
-        <div className="lw-field"><label htmlFor="bill-filter-month">Lọc theo tháng</label>
-          <input id="bill-filter-month" type="month" value={monthInput} onChange={(e) => setMonthInput(e.target.value)} disabled={loading}/></div>
-        <div className="lw-field"><label htmlFor="bill-status">Trạng thái thanh toán</label>
-          <select id="bill-status" value={statusFilter} disabled={loading} onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}>
-            <option value="">Tất cả</option><option value="unpaid">Chưa thanh toán</option><option value="paid">Đã thanh toán</option>
-          </select></div>
-        <button type="submit" className="lw-button lw-button--primary" disabled={loading}>Lọc</button>
-        <button type="button" className="lw-button lw-button--secondary" disabled={loading} onClick={resetFilters}>Xóa lọc</button>
+
+      <form className="lw-panel lw-filters" onSubmit={handleGenerateBill}>
+        <div className="lw-field" style={{ flex: '2 1 280px' }}>
+          <label htmlFor="generate-bill-agreement">Hợp đồng cần phát hành</label>
+          <select
+            id="generate-bill-agreement"
+            required
+            value={agreementId}
+            onChange={(event) => setAgreementId(event.target.value)}
+          >
+            <option value="">-- Chọn hợp đồng --</option>
+            {agreements.map((agreement) => (
+              <option key={agreement._id} value={agreement._id}>
+                {agreement.room?.name || 'Phòng'} — {agreement.tenant?.name || agreement.tenant?.email || 'Người thuê'} ({agreement.status === 'active' ? 'Đang thuê' : 'Đã kết thúc'})
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="lw-field">
+          <label htmlFor="generate-bill-month">Tháng phát hành</label>
+          <input
+            id="generate-bill-month"
+            required
+            type="month"
+            value={generateMonth}
+            onChange={(event) => setGenerateMonth(event.target.value)}
+          />
+        </div>
+        <button
+          className="lw-button lw-button--primary"
+          type="submit"
+          disabled={generating || agreements.length === 0}
+        >
+          {generating ? 'Đang phát hành...' : 'Phát hành hóa đơn'}
+        </button>
+        {agreementError && <div role="alert" className="lw-alert lw-alert--error">{agreementError}</div>}
       </form>
+
+      <form className="lw-panel lw-filters" onSubmit={handleFilterSubmit}>
+        <div className="lw-field">
+          <label htmlFor="bill-month-filter">Tháng (YYYY-MM)</label>
+          <input
+            id="bill-month-filter"
+            type="text"
+            placeholder="Ví dụ: 2026-11"
+            value={monthInput}
+            onChange={(e) => setMonthInput(e.target.value)}
+            disabled={loading}
+          />
+        </div>
+
+        <div className="lw-field">
+          <label htmlFor="bill-status-filter">Trạng thái</label>
+          <select
+            id="bill-status-filter"
+            value={statusFilter}
+            onChange={(e) => {
+              setActionError('');
+              setActionSuccess('');
+              setPage(1);
+              setStatusFilter(e.target.value);
+            }}
+            disabled={loading}
+          >
+            <option value="">Tất cả</option>
+            <option value="unpaid">Chưa thanh toán (unpaid)</option>
+            <option value="paid">Đã thanh toán (paid)</option>
+          </select>
+        </div>
+
+        <button className="lw-button lw-button--primary" type="submit" disabled={loading}>
+          Lọc
+        </button>
+        <button
+          className="lw-button lw-button--secondary"
+          type="button"
+          onClick={handleResetFilter}
+          disabled={loading}
+        >
+          Xóa lọc
+        </button>
+      </form>
+
       {filterError && <div role="alert" className="lw-alert lw-alert--error">{filterError}</div>}
-      {error && <div role="alert" className="lw-alert lw-alert--error">
-        {error} <button type="button" className="lw-button lw-button--secondary lw-button--small"
-          onClick={() => refresh((old) => old + 1)}>Thử lại</button></div>}
-      {loading && <div className="lw-panel">Đang tải hóa đơn...</div>}
-      {!loading && !error && !bills.length && <div className="lw-panel lw-empty">Chưa có hóa đơn nào phù hợp.</div>}
-      {!loading && !error && bills.length > 0 && <div className="lw-panel lw-panel--table"><div className="lw-table-scroll">
-        <table className="lw-table"><thead><tr>
-          <th>Nhà trọ</th><th>Phòng</th><th>Tháng</th><th>Tiền phòng</th><th>Điện</th><th>Nước</th>
-          <th>Dịch vụ</th><th>Tổng tiền</th><th>Trạng thái</th><th>Ngày thanh toán</th><th>Thao tác</th>
-        </tr></thead><tbody>
-          {bills.map((bill) => {
-            const room = roomLookup.get(idOf(bill.room));
-            const paid = bill.status === 'paid';
-            return <tr key={idOf(bill)}>
-              <td><strong>{propertyNameOfRoom(room) || `Nhà #${propertyIdOfRoom(room).slice(-6) || '—'}`}</strong></td>
-              <td>{bill.room?.name || room?.name || '—'}</td><td>{bill.month}</td>
-              <td>{formatVnd(bill.rentAmount)}</td>
-              <td>{bill.electricity?.usage ?? 0} kWh<small className="lw-subcell">{formatVnd(bill.electricity?.amount)}</small></td>
-              <td>{bill.water?.usage ?? 0} m³<small className="lw-subcell">{formatVnd(bill.water?.amount)}</small></td>
-              <td>{formatVnd(bill.serviceAmount)}</td><td><strong>{formatVnd(bill.totalAmount)}</strong></td>
-              <td><span className={`lw-status ${paid ? 'lw-status--active' : 'lw-status--danger'}`}>
-                {paid ? 'Đã thanh toán' : 'Chưa thanh toán'}</span></td>
-              <td>{bill.paidAt ? new Date(bill.paidAt).toLocaleDateString('vi-VN') : '—'}</td>
-              <td>{paid ? 'Đã xác nhận' : <button type="button" className="lw-button lw-button--primary lw-button--small"
-                disabled={Boolean(payingId)} onClick={() => markPaid(bill)}>
-                {payingId === idOf(bill) ? 'Đang cập nhật...' : 'Xác nhận đã thu'}
-              </button>}</td>
-            </tr>;
-          })}
-        </tbody></table>
-      </div></div>}
-      {!loading && !error && <nav className="lw-pagination" aria-label="Phân trang hóa đơn">
-        <span className="lw-count">{total} hóa đơn</span>
-        <button type="button" className="lw-button lw-button--secondary lw-button--small" disabled={page <= 1} onClick={() => setPage((old) => old - 1)}>Trang trước</button>
-        <span>Trang {page}/{totalPages}</span>
-        <button type="button" className="lw-button lw-button--secondary lw-button--small" disabled={page >= totalPages} onClick={() => setPage((old) => old + 1)}>Trang sau</button>
-      </nav>}
-    </main>
+      {actionError && <div role="alert" className="lw-alert lw-alert--error">{actionError}</div>}
+      {actionSuccess && <div role="status" className="lw-alert lw-alert--success">{actionSuccess}</div>}
+
+      {loading && <p>Đang tải danh sách hóa đơn...</p>}
+      {error && <div role="alert" className="lw-alert lw-alert--error">{error}</div>}
+
+      {!loading && !error && bills.length === 0 && (
+        <div className="lw-panel lw-empty">Không có hóa đơn nào phù hợp với bộ lọc hiện tại.</div>
+      )}
+
+      {!loading && bills.length > 0 && (
+        <div className="lw-panel lw-panel--table">
+          <div className="lw-table-scroll">
+            <table className="lw-table">
+              <thead>
+                <tr>
+                  <th>Phòng</th>
+                  <th>Tháng</th>
+                  <th>Tiền phòng</th>
+                  <th>Điện (kWh)</th>
+                  <th>Nước (m³)</th>
+                  <th>Dịch vụ</th>
+                  <th>Tổng tiền</th>
+                  <th>Trạng thái</th>
+                  <th>Ngày thanh toán</th>
+                  <th>Thao tác</th>
+                </tr>
+              </thead>
+              <tbody>
+                {bills.map((bill) => {
+                  const isPaid = bill.status === 'paid';
+                  const isCurrentPaying = payingId === bill._id;
+
+                  return (
+                    <tr key={bill._id}>
+                      <td>{bill.room?.name || String(bill.room || '')}</td>
+                      <td>{bill.month}</td>
+                      <td>{formatCurrency(bill.rentAmount)}</td>
+                      <td>
+                        {bill.electricity?.usage ?? 0} ({formatCurrency(bill.electricity?.amount)})
+                      </td>
+                      <td>
+                        {bill.water?.usage ?? 0} ({formatCurrency(bill.water?.amount)})
+                      </td>
+                      <td>{formatCurrency(bill.serviceAmount)}</td>
+                      <td>
+                        <strong>{formatCurrency(bill.totalAmount)}</strong>
+                      </td>
+                      <td>
+                        <span className={`lw-status ${isPaid ? 'lw-status--active' : 'lw-status--danger'}`}>
+                          {isPaid ? 'Đã thanh toán' : 'Chưa thanh toán'}
+                        </span>
+                      </td>
+                      <td>
+                        {bill.paidAt
+                          ? new Date(bill.paidAt).toLocaleDateString('vi-VN')
+                          : '—'}
+                      </td>
+                      <td>
+                        {isPaid ? (
+                          <span>Đã thanh toán</span>
+                        ) : (
+                          <button
+                            className="lw-button lw-button--primary lw-button--small"
+                            type="button"
+                            disabled={isCurrentPaying}
+                            onClick={() => handleMarkPaid(bill._id)}
+                          >
+                            {isCurrentPaying ? 'Đang cập nhật...' : 'Đã thanh toán'}
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {!loading && totalPages > 1 && (
+        <nav className="lw-pagination" aria-label="Phân trang hóa đơn">
+          <button
+            className="lw-button lw-button--secondary lw-button--small"
+            type="button"
+            disabled={page <= 1}
+            onClick={() => setPage((prev) => Math.max(1, prev - 1))}
+          >
+            Trang trước
+          </button>
+          <span>
+            {' '}
+            Trang {page} / {totalPages}{' '}
+          </span>
+          <button
+            className="lw-button lw-button--secondary lw-button--small"
+            type="button"
+            disabled={page >= totalPages}
+            onClick={() => setPage((prev) => Math.min(totalPages, prev + 1))}
+          >
+            Trang sau
+          </button>
+        </nav>
+      )}
+    </section>
   );
-}
+};
+
+export default LandlordBillsPage;

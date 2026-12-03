@@ -72,6 +72,39 @@ router.post(
   }
 );
 
+// GET /api/maintenance/my - Tenant lấy danh sách yêu cầu bảo trì của chính mình
+router.get('/my', requireAuth, requireRole('tenant'), async (req, res, next) => {
+  try {
+    const userId = getUserId(req);
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.max(1, Math.min(100, parseInt(req.query.limit, 10) || 50));
+    const skip = (page - 1) * limit;
+
+    const filter = { tenant: userId };
+
+    if (req.query.status !== undefined && req.query.status !== '') {
+      if (!VALID_STATUSES.includes(req.query.status)) {
+        return res.status(400).json({ error: 'Trạng thái lọc không hợp lệ' });
+      }
+      filter.status = req.query.status;
+    }
+
+    const [items, total] = await Promise.all([
+      MaintenanceRequest.find(filter)
+        .populate('room', 'name property')
+        .populate('tenant', 'name email')
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit),
+      MaintenanceRequest.countDocuments(filter)
+    ]);
+
+    return res.status(200).json({ data: items, page, limit, total });
+  } catch (err) {
+    return next(err);
+  }
+});
+
 // GET /api/maintenance - Tenant xem của mình; Landlord xem của nhà mình
 router.get('/', requireAuth, async (req, res, next) => {
   try {

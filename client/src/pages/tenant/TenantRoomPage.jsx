@@ -1,235 +1,161 @@
 import React, { useCallback } from 'react';
-import { Link } from 'react-router-dom';
 import useFetch from '../../hooks/useFetch';
 import apiClient from '../../services/apiClient';
+import '../../assets/tenant-portal.css';
 
-const ROOM_STATUS_LABELS = {
-  available: 'Còn trống',
-  occupied: 'Đang thuê',
-  maintenance: 'Đang bảo trì'
+const formatCurrency = (amount) => {
+  if (amount === null || amount === undefined || Number.isNaN(Number(amount))) {
+    return '—';
+  }
+  return `${Number(amount).toLocaleString('vi-VN')} đ`;
 };
 
-const AGREEMENT_STATUS_LABELS = {
-  active: 'Đang hiệu lực',
-  expired: 'Đã hết hạn',
-  terminated: 'Đã chấm dứt'
+const formatDate = (dateValue) => {
+  if (!dateValue) return 'Chưa kết thúc';
+  const parsed = new Date(dateValue);
+  if (Number.isNaN(parsed.getTime())) return String(dateValue);
+  return parsed.toLocaleDateString('vi-VN');
 };
 
 const TenantRoomPage = () => {
-  const loadTenantData = useCallback(async () => {
-    const [roomRes, agreementRes] = await Promise.all([
-      apiClient('/tenant/room'),
-      apiClient('/tenant/agreement')
-    ]);
-    return {
-      room: roomRes?.data ?? null,
-      agreement: agreementRes?.data ?? null
-    };
+  const fetchMyRoom = useCallback(async () => {
+    const res = await apiClient('/tenant/room');
+    return res?.data || null;
   }, []);
 
-  const { data, loading, error, refetch } = useFetch(loadTenantData, {
-    initialData: { room: null, agreement: null }
+  const { data, loading, error, refetch } = useFetch(fetchMyRoom, {
+    initialData: null
   });
 
-  if (loading) {
-    return (
-      <div className="spinner-wrap">
-        <span className="spinner" />
-        <span>Đang tải thông tin phòng và hợp đồng...</span>
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <section>
-        <div className="error-box">
-          <span>{error}</span>
-          <button type="button" className="btn btn-outline" onClick={refetch}>
-            Thử lại
-          </button>
-        </div>
-      </section>
-    );
-  }
-
-  const { room, agreement } = data || {};
-  const hasActiveRoom = Boolean(room && agreement);
+  const room = data?.room || null;
+  const property = room?.property || data?.property || null;
+  const agreement = data?.agreement || null;
 
   return (
-    <section>
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'flex-start',
-          gap: 12,
-          flexWrap: 'wrap',
-          marginBottom: 20
-        }}
-      >
+    <section className="tp-page">
+      <header className="tp-header">
         <div>
-          <h2 className="page-title">Phòng của tôi & Hợp đồng</h2>
-          <p className="page-sub" style={{ marginBottom: 0 }}>
-            Theo dõi thông tin phòng đang ở và chi tiết hợp đồng thuê hiện tại.
-          </p>
+          <span className="tp-eyebrow">KHU VỰC NGƯỜI THUÊ</span>
+          <h1 className="tp-title">Phòng của tôi &amp; Hợp đồng</h1>
+          <p className="tp-subtitle">Thông tin phòng thuê hiện tại, nhà trọ và hợp đồng đang hiệu lực.</p>
         </div>
 
-        <button type="button" className="btn btn-outline" onClick={refetch}>
+        <button
+          type="button"
+          className="tp-btn tp-btn--secondary"
+          onClick={refetch}
+          disabled={loading}
+        >
           Tải lại
         </button>
-      </div>
+      </header>
 
-      {!hasActiveRoom ? (
-        <div
-          style={{
-            background: 'var(--theme-surface)',
-            border: '1px solid var(--theme-border)',
-            borderRadius: 10,
-            padding: 24,
-            maxWidth: 640
-          }}
-        >
-          <span className="badge badge-orange" style={{ marginBottom: 10 }}>
-            Chưa có phòng / Chưa có hợp đồng hiệu lực
-          </span>
-          <h3 style={{ margin: '6px 0 8px' }}>Bạn hiện chưa có hợp đồng thuê phòng</h3>
-          <p style={{ margin: '0 0 16px', color: 'var(--theme-muted)' }}>
-            Tài khoản của bạn chưa được gắn với hợp đồng thuê phòng đang hiệu lực. Bạn có thể
-            xem danh sách phòng trống hoặc liên hệ chủ trọ để được hỗ trợ.
-          </p>
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            <Link to="/rooms" className="btn">
-              Xem phòng trống
-            </Link>
-            <Link to="/contact" className="btn btn-outline">
-              Liên hệ hỗ trợ
-            </Link>
-            <Link to="/tenant" className="btn btn-outline">
-              Về trang tổng quan
-            </Link>
-          </div>
+      {loading && (
+        <div className="tp-card">
+          <p className="tp-empty">Đang tải thông tin phòng và hợp đồng...</p>
         </div>
-      ) : (
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
-            gap: 16
-          }}
-        >
-          <article
-            style={{
-              background: 'var(--theme-surface)',
-              border: '1px solid var(--theme-border)',
-              borderRadius: 10,
-              padding: 20,
-              display: 'grid',
-              gap: 10,
-              alignContent: 'start'
-            }}
-          >
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                gap: 8
-              }}
-            >
-              <h3 style={{ margin: 0 }}>Thông tin phòng</h3>
-              <span className="badge badge-blue">
-                {ROOM_STATUS_LABELS[room.status] || room.status}
-              </span>
-            </div>
+      )}
 
-            <div className="detail-row">
-              <span>Phòng</span>
-              <strong>{room.name}</strong>
-            </div>
-            <div className="detail-row">
-              <span>Nhà trọ</span>
-              <span>
-                {room.property?.name}
-                {room.property?.address ? ` — ${room.property.address}` : ''}
-              </span>
-            </div>
-            <div className="detail-row">
-              <span>Diện tích</span>
-              <span>{room.area} m²</span>
-            </div>
-            <div className="detail-row">
-              <span>Giá phòng niêm yết</span>
-              <strong style={{ color: 'var(--theme-link)' }}>
-                {Number(room.rent || 0).toLocaleString('vi-VN')} đ/tháng
-              </strong>
-            </div>
-            {room.description && (
-              <div>
-                <div style={{ color: 'var(--theme-muted)', fontSize: 14, marginBottom: 4 }}>
-                  Mô tả
+      {error && (
+        <div className="tp-alert tp-alert--error" role="alert">
+          {error}
+        </div>
+      )}
+
+      {!loading && !error && !room && !agreement && (
+        <div className="tp-card">
+          <p className="tp-empty">Bạn hiện chưa có phòng hoặc hợp đồng thuê đang hoạt động.</p>
+        </div>
+      )}
+
+      {!loading && !error && (room || agreement) && (
+        <div className="tp-grid-2">
+          <div className="tp-card">
+            <h2 className="tp-card-title">Thông tin phòng</h2>
+            {room ? (
+              <dl className="tp-info-list">
+                <div className="tp-info-row">
+                  <dt className="tp-info-label">Phòng</dt>
+                  <dd className="tp-info-value">
+                    {room.name || '—'}{' '}
+                    {room.status && (
+                      <span className="tp-badge tp-badge--muted">{room.status}</span>
+                    )}
+                  </dd>
                 </div>
-                <p style={{ margin: 0 }}>{room.description}</p>
-              </div>
+                <div className="tp-info-row">
+                  <dt className="tp-info-label">Nhà trọ</dt>
+                  <dd className="tp-info-value">
+                    {property
+                      ? `${property.name || ''}${property.address ? ` — ${property.address}` : ''}`
+                      : '—'}
+                  </dd>
+                </div>
+                <div className="tp-info-row">
+                  <dt className="tp-info-label">Diện tích</dt>
+                  <dd className="tp-info-value">
+                    {room.area ? `${room.area} m²` : '—'}
+                  </dd>
+                </div>
+                <div className="tp-info-row">
+                  <dt className="tp-info-label">Giá phòng niêm yết</dt>
+                  <dd className="tp-info-value">
+                    {room.price !== undefined ? `${formatCurrency(room.price)}/tháng` : '—'}
+                  </dd>
+                </div>
+                <div className="tp-info-row">
+                  <dt className="tp-info-label">Mô tả</dt>
+                  <dd className="tp-info-value">{room.description || 'Không có mô tả.'}</dd>
+                </div>
+              </dl>
+            ) : (
+              <p className="tp-empty">Chưa có dữ liệu phòng.</p>
             )}
-          </article>
+          </div>
 
-          <article
-            style={{
-              background: 'var(--theme-surface)',
-              border: '1px solid var(--theme-border)',
-              borderRadius: 10,
-              padding: 20,
-              display: 'grid',
-              gap: 10,
-              alignContent: 'start'
-            }}
-          >
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                gap: 8
-              }}
-            >
-              <h3 style={{ margin: 0 }}>Thông tin hợp đồng</h3>
-              <span className="badge badge-green">
-                {AGREEMENT_STATUS_LABELS[agreement.status] || agreement.status}
-              </span>
-            </div>
-
-            <div className="detail-row">
-              <span>Ngày bắt đầu</span>
-              <span>
-                {agreement.startDate
-                  ? new Date(agreement.startDate).toLocaleDateString('vi-VN')
-                  : '—'}
-              </span>
-            </div>
-            <div className="detail-row">
-              <span>Ngày kết thúc</span>
-              <span>
-                {agreement.endDate
-                  ? new Date(agreement.endDate).toLocaleDateString('vi-VN')
-                  : 'Chưa kết thúc'}
-              </span>
-            </div>
-            <div className="detail-row">
-              <span>Tiền phòng theo hợp đồng</span>
-              <strong>
-                {Number(agreement.monthlyRent || 0).toLocaleString('vi-VN')} đ/tháng
-              </strong>
-            </div>
-            <div className="detail-row">
-              <span>Chỉ số điện ban đầu</span>
-              <span>{agreement.initialElectricity ?? '—'}</span>
-            </div>
-            <div className="detail-row" style={{ borderBottom: 0, paddingBottom: 0 }}>
-              <span>Chỉ số nước ban đầu</span>
-              <span>{agreement.initialWater ?? '—'}</span>
-            </div>
-          </article>
+          <div className="tp-card">
+            <h2 className="tp-card-title">Thông tin hợp đồng</h2>
+            {agreement ? (
+              <dl className="tp-info-list">
+                <div className="tp-info-row">
+                  <dt className="tp-info-label">Trạng thái hợp đồng</dt>
+                  <dd className="tp-info-value">
+                    <span
+                      className={`tp-badge ${
+                        agreement.status === 'active' ? 'tp-badge--paid' : 'tp-badge--muted'
+                      }`}
+                    >
+                      {agreement.status || '—'}
+                    </span>
+                  </dd>
+                </div>
+                <div className="tp-info-row">
+                  <dt className="tp-info-label">Ngày bắt đầu</dt>
+                  <dd className="tp-info-value">{formatDate(agreement.startDate)}</dd>
+                </div>
+                <div className="tp-info-row">
+                  <dt className="tp-info-label">Ngày kết thúc</dt>
+                  <dd className="tp-info-value">{formatDate(agreement.endDate)}</dd>
+                </div>
+                <div className="tp-info-row">
+                  <dt className="tp-info-label">Tiền phòng theo hợp đồng</dt>
+                  <dd className="tp-info-value">
+                    {agreement.monthlyRent !== undefined
+                      ? `${formatCurrency(agreement.monthlyRent)}/tháng`
+                      : '—'}
+                  </dd>
+                </div>
+                <div className="tp-info-row">
+                  <dt className="tp-info-label">Chỉ số ban đầu</dt>
+                  <dd className="tp-info-value">
+                    Điện: {agreement.initialElectricity ?? '—'} | Nước: {agreement.initialWater ?? '—'}
+                  </dd>
+                </div>
+              </dl>
+            ) : (
+              <p className="tp-empty">Chưa có thông tin hợp đồng.</p>
+            )}
+          </div>
         </div>
       )}
     </section>

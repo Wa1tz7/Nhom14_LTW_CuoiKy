@@ -1,8 +1,8 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import useFetch from '../../hooks/useFetch';
 import apiClient from '../../services/apiClient';
 import '../../assets/landlord-workflow.css';
-import '../../assets/landlord-workflow-A-fixes.css';
+
 
 const STATUS_META = {
   new: { label: 'Mới (new)', statusClass: 'lw-status--muted' },
@@ -15,11 +15,37 @@ const NEXT_STATUS_MAP = {
   in_progress: { nextStatus: 'completed', label: 'Đánh dấu hoàn thành (completed)' }
 };
 
+const API_ORIGIN =
+  import.meta.env.VITE_API_ORIGIN ||
+  (typeof window !== 'undefined' && window.location.port === '5173'
+    ? 'http://localhost:5000'
+    : '');
+
+const resolveMaintenanceImageUrl = (rawPath) => {
+  if (!rawPath || typeof rawPath !== 'string') return '';
+  const trimmed = rawPath.trim();
+  if (
+    /^https?:\/\//i.test(trimmed) ||
+    trimmed.startsWith('data:') ||
+    trimmed.startsWith('blob:')
+  ) {
+    return trimmed;
+  }
+
+  let normalized = trimmed.replace(/\\/g, '/').replace(/^\/+/, '');
+  if (normalized.startsWith('server/')) {
+    normalized = normalized.slice('server/'.length);
+  }
+
+  return `${API_ORIGIN}/${normalized}`;
+};
+
 const LandlordMaintenancePage = () => {
   const [statusFilter, setStatusFilter] = useState('');
   const [updatingId, setUpdatingId] = useState(null);
   const [actionError, setActionError] = useState('');
   const [actionSuccess, setActionSuccess] = useState('');
+  const [previewImage, setPreviewImage] = useState(null);
 
   const fetchMaintenanceList = useCallback(async () => {
     const query = statusFilter ? `?status=${encodeURIComponent(statusFilter)}` : '';
@@ -35,6 +61,17 @@ const LandlordMaintenancePage = () => {
     error,
     refetch
   } = useFetch(fetchMaintenanceList, { initialData: [] });
+
+  useEffect(() => {
+    if (!previewImage) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setPreviewImage(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [previewImage]);
 
   const handleUpdateStatus = async (requestId, nextStatus) => {
     setActionError('');
@@ -65,6 +102,7 @@ const LandlordMaintenancePage = () => {
           <h1>Quản lý yêu cầu bảo trì</h1>
           <p>Tiếp nhận phản ánh sự cố từ người thuê, kiểm tra ảnh hiện trạng và cập nhật tiến độ xử lý.</p>
         </div>
+
         <button
           type="button"
           className="lw-button lw-button--secondary"
@@ -75,8 +113,17 @@ const LandlordMaintenancePage = () => {
         </button>
       </header>
 
-      {actionError && <div className="lw-alert lw-alert--error" role="alert">{actionError}</div>}
-      {actionSuccess && <div className="lw-alert lw-alert--success" role="status">{actionSuccess}</div>}
+      {actionError && (
+        <div className="lw-alert lw-alert--error" role="alert">
+          {actionError}
+        </div>
+      )}
+
+      {actionSuccess && (
+        <div className="lw-alert lw-alert--success" role="status">
+          {actionSuccess}
+        </div>
+      )}
 
       <div className="lw-panel lw-panel--filter">
         <div className="lw-filters">
@@ -158,23 +205,49 @@ const LandlordMaintenancePage = () => {
                 {Array.isArray(item.imagePaths) && item.imagePaths.length > 0 && (
                   <div style={{ marginBottom: 14 }}>
                     <small className="lw-hint" style={{ marginBottom: 8 }}>
-                      Ảnh đính kèm ({item.imagePaths.length}):
+                      Ảnh đính kèm ({item.imagePaths.length}) — bấm vào ảnh để phóng to:
                     </small>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-                      {item.imagePaths.map((imgPath, idx) => (
-                        <img
-                          key={`${item._id}-img-${idx}`}
-                          src={imgPath}
-                          alt={`Ảnh sự cố ${idx + 1}`}
-                          style={{
-                            width: 120,
-                            height: 120,
-                            objectFit: 'cover',
-                            borderRadius: 10,
-                            border: '1px solid var(--lw-border)'
-                          }}
-                        />
-                      ))}
+                      {item.imagePaths.map((imgPath, idx) => {
+                        const resolvedUrl = resolveMaintenanceImageUrl(imgPath);
+                        const label = `Ảnh sự cố ${idx + 1} / ${item.imagePaths.length}`;
+
+                        return (
+                          <button
+                            key={`${item._id}-img-${idx}`}
+                            type="button"
+                            onClick={() =>
+                              setPreviewImage({
+                                src: resolvedUrl,
+                                alt: label,
+                                roomName: item.room?.name || 'Phòng'
+                              })
+                            }
+                            style={{
+                              padding: 0,
+                              border: '1px solid var(--lw-border)',
+                              borderRadius: 10,
+                              overflow: 'hidden',
+                              background: 'transparent',
+                              cursor: 'zoom-in',
+                              width: 120,
+                              height: 120
+                            }}
+                            title="Bấm để phóng to ảnh"
+                          >
+                            <img
+                              src={resolvedUrl}
+                              alt={label}
+                              style={{
+                                width: '100%',
+                                height: '100%',
+                                objectFit: 'cover',
+                                display: 'block'
+                              }}
+                            />
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 )}
@@ -204,6 +277,74 @@ const LandlordMaintenancePage = () => {
               </article>
             );
           })}
+        </div>
+      )}
+
+      {previewImage && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={previewImage.alt}
+          onClick={() => setPreviewImage(null)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 9999,
+            backgroundColor: 'rgba(15, 23, 42, 0.82)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 20
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              position: 'relative',
+              maxWidth: '90vw',
+              maxHeight: '88vh',
+              background: 'var(--lw-surface)',
+              color: 'var(--lw-text)',
+              borderRadius: 14,
+              padding: 14,
+              border: '1px solid var(--lw-border)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 10
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 16
+              }}
+            >
+              <strong style={{ fontSize: 14 }}>
+                {previewImage.roomName} — {previewImage.alt}
+              </strong>
+              <button
+                type="button"
+                className="lw-button lw-button--secondary lw-button--small"
+                onClick={() => setPreviewImage(null)}
+              >
+                Đóng (Esc)
+              </button>
+            </div>
+
+            <img
+              src={previewImage.src}
+              alt={previewImage.alt}
+              style={{
+                maxWidth: '82vw',
+                maxHeight: '75vh',
+                objectFit: 'contain',
+                borderRadius: 10,
+                display: 'block'
+              }}
+            />
+          </div>
         </div>
       )}
     </main>

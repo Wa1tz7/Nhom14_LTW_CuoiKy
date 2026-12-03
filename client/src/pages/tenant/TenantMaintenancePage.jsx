@@ -1,37 +1,51 @@
-import React, { useState, useRef, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useRef, useEffect } from 'react';
 import useFetch from '../../hooks/useFetch';
 import apiClient from '../../services/apiClient';
+import '../../assets/tenant-portal.css';
 
-const MAX_FILES = 5;
-const MAX_FILE_SIZE = 5 * 1024 * 1024;
-const ALLOWED_TYPES = ['image/jpeg', 'image/png'];
+const STATUS_LABELS = {
+  new: 'Mới (new)',
+  in_progress: 'Đang xử lý (in_progress)',
+  completed: 'Hoàn thành (completed)'
+};
 
-const STATUS_META = {
-  new: { label: 'Mới (new)', badgeClass: 'badge-blue' },
-  in_progress: { label: 'Đang xử lý (in_progress)', badgeClass: 'badge-orange' },
-  completed: { label: 'Hoàn thành (completed)', badgeClass: 'badge-green' }
+const API_ORIGIN =
+  import.meta.env.VITE_API_ORIGIN ||
+  (import.meta.env.VITE_API_URL
+    ? String(import.meta.env.VITE_API_URL).replace(/\/api\/?$/, '')
+    : 'http://localhost:5000');
+
+const resolveImageUrl = (rawPath) => {
+  if (!rawPath) return '';
+  const str = String(rawPath).trim().replace(/\\/g, '/');
+  if (/^https?:\/\//i.test(str)) return str;
+
+  const normalizedPath = str.startsWith('/uploads/')
+    ? str
+    : str.startsWith('uploads/')
+      ? `/${str}`
+      : `/uploads/maintenance/${str.replace(/^\/+/, '')}`;
+
+  return `${API_ORIGIN}${normalizedPath}`;
+};
+
+const statusBadgeClass = (status) => {
+  if (status === 'completed') return 'tp-badge--paid';
+  if (status === 'in_progress') return 'tp-badge--warn';
+  return 'tp-badge--muted';
 };
 
 const TenantMaintenancePage = () => {
   const [description, setDescription] = useState('');
-  const [selectedFiles, setSelectedFiles] = useState([]);
-  const [previewUrls, setPreviewUrls] = useState([]);
-  const [formError, setFormError] = useState('');
-  const [submitSuccess, setSubmitSuccess] = useState('');
+  const [files, setFiles] = useState([]);
   const [submitting, setSubmitting] = useState(false);
-
+  const [submitError, setSubmitError] = useState('');
+  const [submitSuccess, setSubmitSuccess] = useState('');
+  const [previewImage, setPreviewImage] = useState(null);
   const fileInputRef = useRef(null);
 
-  useEffect(() => {
-    const urls = selectedFiles.map((file) => URL.createObjectURL(file));
-    setPreviewUrls(urls);
-    return () => {
-      urls.forEach((url) => URL.revokeObjectURL(url));
-    };
-  }, [selectedFiles]);
-
   const fetchMyRequests = useCallback(async () => {
-    const res = await apiClient('/maintenance');
+    const res = await apiClient('/maintenance/my');
     return Array.isArray(res?.data) ? res.data : [];
   }, []);
 
@@ -42,72 +56,41 @@ const TenantMaintenancePage = () => {
     refetch
   } = useFetch(fetchMyRequests, { initialData: [] });
 
-  const resetFileInput = () => {
-    setSelectedFiles([]);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
-    }
-  };
+  useEffect(() => {
+    if (!previewImage) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setPreviewImage(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [previewImage]);
 
   const handleFileChange = (e) => {
-    setFormError('');
-    setSubmitSuccess('');
-
-    const files = Array.from(e.target.files || []);
-    if (files.length === 0) {
-      setSelectedFiles([]);
-      return;
-    }
-
-    if (files.length > MAX_FILES) {
-      setFormError(`Chỉ được chọn tối đa ${MAX_FILES} ảnh.`);
-      resetFileInput();
-      return;
-    }
-
-    for (const file of files) {
-      if (!ALLOWED_TYPES.includes(file.type)) {
-        setFormError(`File "${file.name}" không hợp lệ. Chỉ nhận JPG hoặc PNG.`);
-        resetFileInput();
-        return;
-      }
-      if (file.size > MAX_FILE_SIZE) {
-        setFormError(`File "${file.name}" vượt quá dung lượng 5MB.`);
-        resetFileInput();
-        return;
-      }
-    }
-
-    setSelectedFiles(files);
-  };
-
-  const handleRemoveSelectedFile = (indexToRemove) => {
-    const nextFiles = selectedFiles.filter((_, idx) => idx !== indexToRemove);
-    setSelectedFiles(nextFiles);
-    if (nextFiles.length === 0 && fileInputRef.current) {
-      fileInputRef.current.value = '';
-    }
+    const selected = Array.from(e.target.files || []);
+    setFiles(selected);
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setFormError('');
+    setSubmitError('');
     setSubmitSuccess('');
 
-    const trimmedDesc = description.trim();
-    if (!trimmedDesc) {
-      setFormError('Vui lòng nhập mô tả sự cố cần bảo trì.');
+    const trimmed = description.trim();
+    if (!trimmed) {
+      setSubmitError('Vui lòng nhập mô tả sự cố cần bảo trì.');
       return;
     }
 
-    if (selectedFiles.length > MAX_FILES) {
-      setFormError(`Chỉ được tải lên tối đa ${MAX_FILES} ảnh.`);
+    if (files.length > 5) {
+      setSubmitError('Chỉ được tải lên tối đa 5 ảnh.');
       return;
     }
 
     const formData = new FormData();
-    formData.append('description', trimmedDesc);
-    selectedFiles.forEach((file) => {
+    formData.append('description', trimmed);
+    files.forEach((file) => {
       formData.append('images', file);
     });
 
@@ -117,14 +100,16 @@ const TenantMaintenancePage = () => {
         method: 'POST',
         body: formData
       });
-
       setDescription('');
-      resetFileInput();
+      setFiles([]);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
       setSubmitSuccess('Đã gửi yêu cầu bảo trì thành công.');
       await refetch();
     } catch (err) {
-      setFormError(
-        err?.data?.error || err?.message || 'Không thể gửi yêu cầu bảo trì. Vui lòng thử lại.'
+      setSubmitError(
+        err?.data?.error || err?.message || 'Không thể gửi yêu cầu bảo trì.'
       );
     } finally {
       setSubmitting(false);
@@ -132,135 +117,75 @@ const TenantMaintenancePage = () => {
   };
 
   return (
-    <section>
-      <h2 className="page-title">Yêu cầu bảo trì của tôi</h2>
-      <p className="page-sub">
-        Gửi mô tả sự cố kèm ảnh minh họa và theo dõi tiến độ xử lý từ chủ trọ.
-      </p>
-
-      <form
-        onSubmit={handleSubmit}
-        style={{
-          background: 'var(--theme-surface)',
-          border: '1px solid var(--theme-border)',
-          borderRadius: 10,
-          padding: 20,
-          maxWidth: 680,
-          marginBottom: 24
-        }}
-      >
-        <h3 style={{ margin: '0 0 14px' }}>Gửi yêu cầu mới</h3>
-
-        <div className="field">
-          <label htmlFor="maintenance-description">Mô tả sự cố *</label>
-          <textarea
-            id="maintenance-description"
-            className="control"
-            rows={4}
-            placeholder="Ví dụ: Vòi nước bồn rửa bị rò rỉ, điều hòa không mát..."
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            disabled={submitting}
-          />
+    <section className="tp-page">
+      <header className="tp-header">
+        <div>
+          <span className="tp-eyebrow">KHU VỰC NGƯỜI THUÊ</span>
+          <h1 className="tp-title">Yêu cầu bảo trì của tôi</h1>
+          <p className="tp-subtitle">Gửi phản ánh sự cố kèm ảnh minh họa và theo dõi tiến độ xử lý.</p>
         </div>
+      </header>
 
-        <div className="field">
-          <label htmlFor="maintenance-images">
-            Ảnh minh họa (tối đa {MAX_FILES} ảnh, JPG/PNG, mỗi ảnh ≤ 5MB)
-          </label>
-          <input
-            id="maintenance-images"
-            ref={fileInputRef}
-            type="file"
-            className="control"
-            accept="image/jpeg,image/png"
-            multiple
-            onChange={handleFileChange}
-            disabled={submitting}
-          />
-        </div>
+      <div className="tp-card">
+        <h2 className="tp-card-title">Gửi yêu cầu mới</h2>
 
-        {selectedFiles.length > 0 && (
-          <div style={{ marginBottom: 14 }}>
-            <div
-              style={{
-                fontSize: 13,
-                color: 'var(--theme-muted)',
-                marginBottom: 8
-              }}
-            >
-              Đã chọn {selectedFiles.length} ảnh:
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-              {previewUrls.map((url, idx) => (
-                <div
-                  key={`${selectedFiles[idx]?.name}-${idx}`}
-                  style={{
-                    position: 'relative',
-                    width: 92,
-                    height: 92
-                  }}
-                >
-                  <img
-                    src={url}
-                    alt={`Xem trước ${idx + 1}`}
-                    style={{
-                      width: '100%',
-                      height: '100%',
-                      objectFit: 'cover',
-                      borderRadius: 8,
-                      border: '1px solid var(--theme-border)'
-                    }}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveSelectedFile(idx)}
-                    disabled={submitting}
-                    aria-label={`Xóa ảnh ${idx + 1}`}
-                    style={{
-                      position: 'absolute',
-                      top: -6,
-                      right: -6,
-                      width: 22,
-                      height: 22,
-                      borderRadius: '50%',
-                      border: 0,
-                      background: '#dc2626',
-                      color: '#fff',
-                      cursor: 'pointer',
-                      lineHeight: 1
-                    }}
-                  >
-                    ×
-                  </button>
-                </div>
-              ))}
-            </div>
+        <form onSubmit={handleSubmit}>
+          <div className="tp-field" style={{ marginBottom: 14 }}>
+            <label htmlFor="maintenance-description">Mô tả sự cố *</label>
+            <textarea
+              id="maintenance-description"
+              rows={4}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Ví dụ: Vòi nước bồn rửa bị rò rỉ, điều hòa không mát..."
+              disabled={submitting}
+            />
           </div>
-        )}
 
-        {formError && <div className="error-box">{formError}</div>}
-        {submitSuccess && <div className="success-box">{submitSuccess}</div>}
+          <div className="tp-field" style={{ marginBottom: 16 }}>
+            <label htmlFor="maintenance-images">
+              Ảnh minh họa (tối đa 5 ảnh, JPG/PNG, mỗi ảnh ≤ 5MB)
+            </label>
+            <input
+              ref={fileInputRef}
+              id="maintenance-images"
+              type="file"
+              accept="image/jpeg,image/png,image/jpg,image/webp"
+              multiple
+              onChange={handleFileChange}
+              disabled={submitting}
+            />
+          </div>
 
-        <button type="submit" className="btn" disabled={submitting}>
-          {submitting ? 'Đang gửi...' : 'Gửi yêu cầu bảo trì'}
-        </button>
-      </form>
+          {submitError && (
+            <div className="tp-alert tp-alert--error" role="alert">
+              {submitError}
+            </div>
+          )}
+          {submitSuccess && (
+            <div className="tp-alert tp-alert--success" role="status">
+              {submitSuccess}
+            </div>
+          )}
 
-      <div>
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: 12,
-            marginBottom: 14
-          }}
-        >
-          <h3 style={{ margin: 0 }}>Danh sách yêu cầu đã gửi</h3>
+          <button
+            type="submit"
+            className="tp-btn tp-btn--primary"
+            disabled={submitting}
+          >
+            {submitting ? 'Đang gửi...' : 'Gửi yêu cầu bảo trì'}
+          </button>
+        </form>
+      </div>
+
+      <div className="tp-card">
+        <div className="tp-header" style={{ marginBottom: 14 }}>
+          <h2 className="tp-card-title" style={{ margin: 0 }}>
+            Danh sách yêu cầu đã gửi
+          </h2>
           <button
             type="button"
-            className="btn btn-outline"
+            className="tp-btn tp-btn--secondary tp-btn--sm"
             onClick={refetch}
             disabled={loading}
           >
@@ -268,105 +193,113 @@ const TenantMaintenancePage = () => {
           </button>
         </div>
 
-        {loading && (
-          <div className="spinner-wrap">
-            <span className="spinner" />
-            <span>Đang tải danh sách yêu cầu bảo trì...</span>
-          </div>
-        )}
-
+        {loading && <p className="tp-empty">Đang tải danh sách yêu cầu bảo trì...</p>}
         {error && (
-          <div className="error-box">
-            <span>{error}</span>
-            <button type="button" className="btn btn-outline" onClick={refetch}>
-              Thử lại
-            </button>
+          <div className="tp-alert tp-alert--error" role="alert">
+            {error}
           </div>
         )}
 
         {!loading && !error && requests.length === 0 && (
-          <div className="empty-state">Bạn chưa gửi yêu cầu bảo trì nào.</div>
+          <p className="tp-empty">Bạn chưa gửi yêu cầu bảo trì nào.</p>
         )}
 
-        {!loading && !error && requests.length > 0 && (
-          <div
-            style={{
-              display: 'grid',
-              gap: 14,
-              maxWidth: 780
-            }}
-          >
-            {requests.map((item) => {
-              const statusInfo = STATUS_META[item.status] || {
-                label: item.status,
-                badgeClass: 'badge-gray'
-              };
-              return (
-                <article
-                  key={item._id}
-                  style={{
-                    background: 'var(--theme-surface)',
-                    border: '1px solid var(--theme-border)',
-                    borderRadius: 10,
-                    padding: 18,
-                    display: 'grid',
-                    gap: 8
-                  }}
-                >
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      gap: 8,
-                      flexWrap: 'wrap'
-                    }}
-                  >
-                    <strong>Phòng: {item.room?.name || 'Đang cập nhật'}</strong>
-                    <span className={`badge ${statusInfo.badgeClass}`}>
-                      {statusInfo.label}
+        {!loading && requests.length > 0 && (
+          <ul className="tp-bill-list">
+            {requests.map((item) => (
+              <li key={item._id} className="tp-bill-item">
+                <div style={{ flex: '1 1 100%' }}>
+                  <div className="tp-bill-meta" style={{ marginBottom: 8 }}>
+                    <span className={`tp-badge ${statusBadgeClass(item.status)}`}>
+                      {STATUS_LABELS[item.status] || item.status}
                     </span>
+                    {item.room?.name && <span>Phòng: {item.room.name}</span>}
+                    {item.createdAt && (
+                      <span className="tp-info-label">
+                        {new Date(item.createdAt).toLocaleString('vi-VN')}
+                      </span>
+                    )}
                   </div>
 
-                  <p style={{ margin: 0 }}>{item.description}</p>
-
-                  {item.createdAt && (
-                    <div style={{ fontSize: 13, color: 'var(--theme-muted)' }}>
-                      Thời gian gửi: {new Date(item.createdAt).toLocaleString('vi-VN')}
-                    </div>
-                  )}
+                  <p style={{ margin: 0, lineHeight: 1.5 }}>{item.description}</p>
 
                   {Array.isArray(item.imagePaths) && item.imagePaths.length > 0 && (
-                    <div
-                      style={{
-                        display: 'flex',
-                        flexWrap: 'wrap',
-                        gap: 8,
-                        marginTop: 4
-                      }}
-                    >
-                      {item.imagePaths.map((imgPath, idx) => (
-                        <img
-                          key={`${item._id}-img-${idx}`}
-                          src={imgPath}
-                          alt={`Ảnh bảo trì ${idx + 1}`}
-                          style={{
-                            width: 120,
-                            height: 120,
-                            objectFit: 'cover',
-                            borderRadius: 8,
-                            border: '1px solid var(--theme-border)'
-                          }}
-                        />
-                      ))}
+                    <div className="tp-thumbs">
+                      {item.imagePaths.map((imgPath, idx) => {
+                        const imageUrl = resolveImageUrl(imgPath);
+                        const altText = `Ảnh minh họa ${idx + 1}`;
+                        return (
+                          <img
+                            key={`${item._id}-img-${idx}`}
+                            src={imageUrl}
+                            alt={altText}
+                            className="tp-thumb"
+                            style={{ cursor: 'zoom-in' }}
+                            onClick={() => setPreviewImage({ src: imageUrl, alt: altText })}
+                          />
+                        );
+                      })}
                     </div>
                   )}
-                </article>
-              );
-            })}
-          </div>
+                </div>
+              </li>
+            ))}
+          </ul>
         )}
       </div>
+
+      {previewImage && (
+        <div
+          onClick={() => setPreviewImage(null)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(0, 0, 0, 0.82)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 24,
+            zIndex: 1000
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{ position: 'relative', maxWidth: '90vw', maxHeight: '90vh' }}
+          >
+            <button
+              type="button"
+              onClick={() => setPreviewImage(null)}
+              aria-label="Đóng ảnh phóng to"
+              style={{
+                position: 'absolute',
+                top: -12,
+                right: -12,
+                width: 32,
+                height: 32,
+                borderRadius: '50%',
+                border: 'none',
+                backgroundColor: '#fff',
+                color: '#111',
+                fontWeight: 700,
+                cursor: 'pointer'
+              }}
+            >
+              ✕
+            </button>
+            <img
+              src={previewImage.src}
+              alt={previewImage.alt}
+              style={{
+                display: 'block',
+                maxWidth: '90vw',
+                maxHeight: '85vh',
+                objectFit: 'contain',
+                borderRadius: 8
+              }}
+            />
+          </div>
+        </div>
+      )}
     </section>
   );
 };

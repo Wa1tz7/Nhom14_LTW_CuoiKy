@@ -1,271 +1,265 @@
 import React, { useState, useCallback } from 'react';
 import useFetch from '../../hooks/useFetch';
 import apiClient from '../../services/apiClient';
-import { exportBillPdf } from '../../utils/exportBillPdf';
+import '../../assets/tenant-portal.css';
 
-const formatMoney = (value) => `${Number(value || 0).toLocaleString('vi-VN')} đ`;
-
-const STATUS_META = {
-  unpaid: { label: 'Chưa thanh toán (unpaid)', badgeClass: 'badge-orange' },
-  paid: { label: 'Đã thanh toán (paid)', badgeClass: 'badge-green' }
+const formatCurrency = (amount) => {
+  if (amount === null || amount === undefined || Number.isNaN(Number(amount))) {
+    return '—';
+  }
+  return `${Number(amount).toLocaleString('vi-VN')} đ`;
 };
 
 const TenantBillsPage = () => {
-  const [statusFilter, setStatusFilter] = useState('');
   const [monthFilter, setMonthFilter] = useState('');
-  const [selectedBillId, setSelectedBillId] = useState(null);
-  const [billDetail, setBillDetail] = useState(null);
+  const [statusFilter, setStatusFilter] = useState('');
+  const [selectedBill, setSelectedBill] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState('');
+  const [pdfLoadingId, setPdfLoadingId] = useState(null);
+  const [pdfError, setPdfError] = useState('');
 
-  const fetchBills = useCallback(async () => {
+  const fetchMyBills = useCallback(async () => {
     const params = new URLSearchParams();
-    if (statusFilter) params.set('status', statusFilter);
-    if (monthFilter) params.set('month', monthFilter);
-
-    const query = params.toString();
-    const res = await apiClient(`/tenant/bills${query ? `?${query}` : ''}`);
+    if (monthFilter.trim()) {
+      params.set('month', monthFilter.trim());
+    }
+    if (statusFilter) {
+      params.set('status', statusFilter);
+    }
+    const query = params.toString() ? `?${params.toString()}` : '';
+    const res = await apiClient(`/tenant/bills${query}`);
     return Array.isArray(res?.data) ? res.data : [];
-  }, [statusFilter, monthFilter]);
+  }, [monthFilter, statusFilter]);
 
-  const { data: bills, loading, error, refetch } = useFetch(fetchBills, {
-    initialData: []
-  });
+  const {
+    data: bills,
+    loading,
+    error,
+    refetch
+  } = useFetch(fetchMyBills, { initialData: [] });
 
-  const handleSelectBill = async (billId) => {
-    setSelectedBillId(billId);
-    setDetailLoading(true);
+  const handleViewDetail = async (billId) => {
     setDetailError('');
+    setDetailLoading(true);
     try {
       const res = await apiClient(`/tenant/bills/${billId}`);
-      setBillDetail(res?.data || null);
+      setSelectedBill(res?.data || null);
     } catch (err) {
-      setDetailError(err?.data?.error || err?.message || 'Không tải được chi tiết hóa đơn');
-      setBillDetail(null);
+      setDetailError(err?.message || 'Không thể tải chi tiết hóa đơn.');
     } finally {
       setDetailLoading(false);
     }
   };
 
-  const handleResetFilters = () => {
-    setMonthFilter('');
-    setStatusFilter('');
+  const handleExportPdf = async (bill) => {
+    setPdfError('');
+    setPdfLoadingId(bill._id);
+    try {
+      const token = localStorage.getItem('token');
+      const response = await fetch(`/api/tenant/bills/${bill._id}/pdf`, {
+        method: 'GET',
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
+      });
+
+      if (!response.ok) {
+        let errMessage = 'Không thể xuất PDF hóa đơn.';
+        try {
+          const errJson = await response.json();
+          if (errJson?.message) errMessage = errJson.message;
+        } catch (_) {
+          // Bỏ qua lỗi parse JSON
+        }
+        throw new Error(errMessage);
+      }
+
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `hoa-don-${bill.month || bill._id}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      setPdfError(err?.message || 'Lỗi khi tải file PDF.');
+    } finally {
+      setPdfLoadingId(null);
+    }
   };
 
   return (
-    <section>
-      <h2 className="page-title">Hóa đơn của tôi</h2>
-      <p className="page-sub">
-        Lọc hóa đơn theo tháng hoặc trạng thái thanh toán và xem chi tiết từng kỳ.
-      </p>
-
-      <div
-        className="filter-bar"
-        style={{ gridTemplateColumns: 'repeat(2, minmax(180px, 1fr)) auto auto' }}
-      >
-        <div className="field">
-          <label htmlFor="bill-month-filter">Tháng</label>
-          <input
-            id="bill-month-filter"
-            type="month"
-            className="control"
-            value={monthFilter}
-            onChange={(e) => setMonthFilter(e.target.value)}
-          />
+    <section className="tp-page">
+      <header className="tp-header">
+        <div>
+          <span className="tp-eyebrow">KHU VỰC NGƯỜI THUÊ</span>
+          <h1 className="tp-title">Hóa đơn của tôi</h1>
+          <p className="tp-subtitle">Tra cứu hóa đơn theo tháng/trạng thái, xem chi tiết điện nước và tải PDF.</p>
         </div>
 
-        <div className="field">
-          <label htmlFor="bill-status-filter">Trạng thái</label>
-          <select
-            id="bill-status-filter"
-            className="control"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-          >
-            <option value="">Tất cả</option>
-            <option value="unpaid">Chưa thanh toán (unpaid)</option>
-            <option value="paid">Đã thanh toán (paid)</option>
-          </select>
-        </div>
-
-        <button type="button" className="btn btn-outline" onClick={handleResetFilters}>
-          Xóa lọc
-        </button>
-
-        <button type="button" className="btn" onClick={refetch}>
+        <button
+          type="button"
+          className="tp-btn tp-btn--secondary"
+          onClick={refetch}
+          disabled={loading}
+        >
           Làm mới
         </button>
+      </header>
+
+      <div className="tp-card">
+        <div className="tp-filters">
+          <div className="tp-field">
+            <label htmlFor="tenant-bill-month">Tháng (YYYY-MM)</label>
+            <input
+              id="tenant-bill-month"
+              type="month"
+              value={monthFilter}
+              onChange={(e) => setMonthFilter(e.target.value)}
+            />
+          </div>
+
+          <div className="tp-field">
+            <label htmlFor="tenant-bill-status">Trạng thái</label>
+            <select
+              id="tenant-bill-status"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+            >
+              <option value="">Tất cả</option>
+              <option value="unpaid">Chưa thanh toán (unpaid)</option>
+              <option value="paid">Đã thanh toán (paid)</option>
+            </select>
+          </div>
+
+          <button
+            type="button"
+            className="tp-btn tp-btn--secondary"
+            onClick={() => {
+              setMonthFilter('');
+              setStatusFilter('');
+            }}
+          >
+            Xóa lọc
+          </button>
+        </div>
       </div>
 
-      {loading && (
-        <div className="spinner-wrap">
-          <span className="spinner" />
-          <span>Đang tải danh sách hóa đơn...</span>
+      {pdfError && (
+        <div className="tp-alert tp-alert--error" role="alert">
+          {pdfError}
         </div>
       )}
-
+      {loading && (
+        <div className="tp-card">
+          <p className="tp-empty">Đang tải danh sách hóa đơn...</p>
+        </div>
+      )}
       {error && (
-        <div className="error-box">
-          <span>{error}</span>
-          <button type="button" className="btn btn-outline" onClick={refetch}>
-            Thử lại
-          </button>
+        <div className="tp-alert tp-alert--error" role="alert">
+          {error}
         </div>
       )}
 
       {!loading && !error && bills.length === 0 && (
-        <div className="empty-state">Chưa có hóa đơn nào phù hợp.</div>
-      )}
-
-      {!loading && !error && bills.length > 0 && (
-        <div className="table-wrap">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Kỳ</th>
-                <th>Phòng</th>
-                <th>Tổng tiền</th>
-                <th>Trạng thái</th>
-                <th>Thao tác</th>
-              </tr>
-            </thead>
-            <tbody>
-              {bills.map((bill) => {
-                const statusInfo = STATUS_META[bill.status] || {
-                  label: bill.status,
-                  badgeClass: 'badge-gray'
-                };
-                return (
-                  <tr key={bill._id}>
-                    <td>
-                      <strong>{bill.month}</strong>
-                    </td>
-                    <td>{bill.room?.name || '—'}</td>
-                    <td>
-                      <strong>{formatMoney(bill.totalAmount)}</strong>
-                    </td>
-                    <td>
-                      <span className={`badge ${statusInfo.badgeClass}`}>
-                        {statusInfo.label}
-                      </span>
-                    </td>
-                    <td>
-                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                        <button
-                          type="button"
-                          className="btn btn-outline"
-                          onClick={() => handleSelectBill(bill._id)}
-                        >
-                          Xem chi tiết
-                        </button>
-                        <button
-                          type="button"
-                          className="btn"
-                          onClick={() => exportBillPdf(bill)}
-                        >
-                          Xuất PDF
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+        <div className="tp-card">
+          <p className="tp-empty">Không có hóa đơn nào phù hợp.</p>
         </div>
       )}
 
-      {selectedBillId && (
-        <article
-          style={{
-            background: 'var(--theme-surface)',
-            border: '1px solid var(--theme-border)',
-            borderRadius: 10,
-            padding: 20,
-            marginTop: 20,
-            maxWidth: 720
-          }}
-        >
-          <h3 style={{ margin: '0 0 12px' }}>Chi tiết hóa đơn</h3>
+      {!loading && bills.length > 0 && (
+        <div className="tp-card">
+          <h2 className="tp-card-title">Danh sách hóa đơn ({bills.length})</h2>
+          <ul className="tp-bill-list">
+            {bills.map((bill) => {
+              const isPaid = bill.status === 'paid';
+              return (
+                <li key={bill._id} className="tp-bill-item">
+                  <div className="tp-bill-meta">
+                    <strong>Kỳ: {bill.month}</strong>
+                    <span>Phòng: {bill.room?.name || '—'}</span>
+                    <strong>Tổng: {formatCurrency(bill.totalAmount)}</strong>
+                    <span
+                      className={`tp-badge ${isPaid ? 'tp-badge--paid' : 'tp-badge--unpaid'}`}
+                    >
+                      {isPaid ? 'Đã thanh toán (paid)' : 'Chưa thanh toán (unpaid)'}
+                    </span>
+                  </div>
+
+                  <div className="tp-actions">
+                    <button
+                      type="button"
+                      className="tp-btn tp-btn--secondary tp-btn--sm"
+                      onClick={() => handleViewDetail(bill._id)}
+                    >
+                      Xem chi tiết
+                    </button>
+                    <button
+                      type="button"
+                      className="tp-btn tp-btn--primary tp-btn--sm"
+                      disabled={pdfLoadingId === bill._id}
+                      onClick={() => handleExportPdf(bill)}
+                    >
+                      {pdfLoadingId === bill._id ? 'Đang xuất PDF...' : 'Xuất PDF'}
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
 
           {detailLoading && (
-            <div className="spinner-wrap">
-              <span className="spinner" />
-              <span>Đang tải chi tiết...</span>
+            <div className="tp-detail-box">
+              <p className="tp-empty">Đang tải chi tiết hóa đơn...</p>
+            </div>
+          )}
+          {detailError && (
+            <div className="tp-alert tp-alert--error tp-detail-box" role="alert">
+              {detailError}
             </div>
           )}
 
-          {detailError && <div className="error-box">{detailError}</div>}
-
-          {!detailLoading && billDetail && (
-            <div style={{ display: 'grid', gap: 10 }}>
-              <div className="detail-row">
-                <span>Kỳ hóa đơn</span>
-                <strong>{billDetail.month}</strong>
-              </div>
-              <div className="detail-row">
-                <span>Trạng thái</span>
-                <span
-                  className={`badge ${
-                    STATUS_META[billDetail.status]?.badgeClass || 'badge-gray'
-                  }`}
-                >
-                  {STATUS_META[billDetail.status]?.label || billDetail.status}
-                </span>
-              </div>
-              <div className="detail-row">
-                <span>Tiền phòng</span>
-                <span>{formatMoney(billDetail.rentAmount)}</span>
-              </div>
-              <div className="detail-row">
-                <span>Tiền điện</span>
-                <span>
-                  {billDetail.electricity?.old} → {billDetail.electricity?.new} (Dùng:{' '}
-                  {billDetail.electricity?.usage}, Đơn giá:{' '}
-                  {formatMoney(billDetail.electricity?.rate)}) ={' '}
-                  <strong>{formatMoney(billDetail.electricity?.amount)}</strong>
-                </span>
-              </div>
-              <div className="detail-row">
-                <span>Tiền nước</span>
-                <span>
-                  {billDetail.water?.old} → {billDetail.water?.new} (Dùng:{' '}
-                  {billDetail.water?.usage}, Đơn giá:{' '}
-                  {formatMoney(billDetail.water?.rate)}) ={' '}
-                  <strong>{formatMoney(billDetail.water?.amount)}</strong>
-                </span>
-              </div>
-              <div className="detail-row">
-                <span>Phí dịch vụ</span>
-                <span>{formatMoney(billDetail.serviceAmount)}</span>
-              </div>
-              <div className="detail-row">
-                <span>
-                  <strong>Tổng thanh toán</strong>
-                </span>
-                <strong style={{ color: 'var(--theme-link)', fontSize: 17 }}>
-                  {formatMoney(billDetail.totalAmount)}
-                </strong>
-              </div>
-              {billDetail.paidAt && (
-                <div className="detail-row">
-                  <span>Ngày thanh toán</span>
-                  <span>{new Date(billDetail.paidAt).toLocaleDateString('vi-VN')}</span>
+          {selectedBill && !detailLoading && (
+            <div className="tp-detail-box">
+              <h3 className="tp-card-title">Chi tiết hóa đơn kỳ {selectedBill.month}</h3>
+              <dl className="tp-info-list">
+                <div className="tp-info-row">
+                  <dt className="tp-info-label">Phòng</dt>
+                  <dd className="tp-info-value">{selectedBill.room?.name || '—'}</dd>
                 </div>
-              )}
-
-              <div style={{ marginTop: 6 }}>
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() => exportBillPdf(billDetail)}
-                >
-                  Xuất PDF hóa đơn này
-                </button>
-              </div>
+                <div className="tp-info-row">
+                  <dt className="tp-info-label">Trạng thái</dt>
+                  <dd className="tp-info-value">{selectedBill.status}</dd>
+                </div>
+                <div className="tp-info-row">
+                  <dt className="tp-info-label">Tiền phòng</dt>
+                  <dd className="tp-info-value">{formatCurrency(selectedBill.rentAmount)}</dd>
+                </div>
+                <div className="tp-info-row">
+                  <dt className="tp-info-label">Tiền điện</dt>
+                  <dd className="tp-info-value">
+                    {formatCurrency(selectedBill.electricityAmount)} ({selectedBill.electricityKwh ?? 0} kWh)
+                  </dd>
+                </div>
+                <div className="tp-info-row">
+                  <dt className="tp-info-label">Tiền nước</dt>
+                  <dd className="tp-info-value">
+                    {formatCurrency(selectedBill.waterAmount)} ({selectedBill.waterM3 ?? 0} m³)
+                  </dd>
+                </div>
+                <div className="tp-info-row">
+                  <dt className="tp-info-label">Phí dịch vụ</dt>
+                  <dd className="tp-info-value">{formatCurrency(selectedBill.serviceFee)}</dd>
+                </div>
+                <div className="tp-info-row">
+                  <dt className="tp-info-label">Tổng cộng</dt>
+                  <dd className="tp-info-value">{formatCurrency(selectedBill.totalAmount)}</dd>
+                </div>
+              </dl>
             </div>
           )}
-        </article>
+        </div>
       )}
     </section>
   );
