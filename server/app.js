@@ -16,12 +16,23 @@ const app = express();
 
 connectDB();
 
-app.use(helmet());
+app.use(
+    helmet({
+        crossOriginResourcePolicy: { policy: 'cross-origin' }
+    })
+);
 app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+app.use(
+    '/uploads',
+    (req, res, next) => {
+        res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+        next();
+    },
+    express.static(path.join(__dirname, 'uploads'))
+);
 
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/users', require('./routes/users'));
@@ -38,6 +49,10 @@ app.use('/api/dashboard', require('./routes/dashboard'));
 
 app.get('/api/health', (req, res) => {
     res.status(200).json({ status: 'OK', message: 'API Server is running smoothly' });
+});
+
+app.use('/api', (req, res) => {
+    res.status(404).json({ error: 'API không tồn tại' });
 });
 
 app.use(errorHandler);
