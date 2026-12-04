@@ -107,6 +107,17 @@ const TenantBillsPage = () => {
     }
   };
 
+  const elecAmount =
+    selectedBill?.electricity?.amount ?? selectedBill?.electricityAmount;
+  const elecUsage =
+    selectedBill?.electricity?.usage ?? selectedBill?.electricityKwh ?? 0;
+  const waterAmount =
+    selectedBill?.water?.amount ?? selectedBill?.waterAmount;
+  const waterUsage =
+    selectedBill?.water?.usage ?? selectedBill?.waterM3 ?? 0;
+  const serviceVal =
+    selectedBill?.serviceAmount ?? selectedBill?.serviceFee;
+
   return (
     <section className="tp-page">
       <header className="tp-header">
@@ -257,18 +268,18 @@ const TenantBillsPage = () => {
                 <div className="tp-info-row">
                   <dt className="tp-info-label">Tiền điện</dt>
                   <dd className="tp-info-value">
-                    {formatCurrency(selectedBill.electricityAmount)} ({selectedBill.electricityKwh ?? 0} kWh)
+                    {formatCurrency(elecAmount)} ({elecUsage} kWh)
                   </dd>
                 </div>
                 <div className="tp-info-row">
                   <dt className="tp-info-label">Tiền nước</dt>
                   <dd className="tp-info-value">
-                    {formatCurrency(selectedBill.waterAmount)} ({selectedBill.waterM3 ?? 0} m³)
+                    {formatCurrency(waterAmount)} ({waterUsage} m³)
                   </dd>
                 </div>
                 <div className="tp-info-row">
                   <dt className="tp-info-label">Phí dịch vụ</dt>
-                  <dd className="tp-info-value">{formatCurrency(selectedBill.serviceFee)}</dd>
+                  <dd className="tp-info-value">{formatCurrency(serviceVal)}</dd>
                 </div>
                 <div className="tp-info-row">
                   <dt className="tp-info-label">Tổng cộng</dt>
